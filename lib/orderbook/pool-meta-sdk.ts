@@ -3,7 +3,7 @@ import { getOrderbookDepthClient } from '@/lib/orderbook/orderbook-read-client';
 
 /** Simulated reads from `OrderbookClient`: fees, book step sizes, and vault balances. */
 export type PoolOnchainMeta = {
-  tradeParams: { takerFee: number; makerFee: number; stakeRequired: number };
+  tradeParams: { takerFee: number; makerFee: number; makerRebateShare: number };
   bookParams: { tickSize: number; lotSize: number; minSize: number };
   vaultBalances: { base: number; quote: number; myusd: number };
 };
