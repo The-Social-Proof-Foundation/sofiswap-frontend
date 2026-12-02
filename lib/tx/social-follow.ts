@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 import { Transaction } from '@socialproof/myso/transactions';
 
 import { getMySoJsonRpcClient } from '@/lib/myso-client';
@@ -48,7 +48,7 @@ function assertSocialTxSucceeded(response: MySoTransactionBlockResponse, label: 
 
 export async function signAndExecuteFollowUser(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   followerAddress: string;
   followingAddress: string;
 }): Promise<MySoTransactionBlockResponse> {
@@ -70,7 +70,7 @@ export async function signAndExecuteFollowUser(input: {
 
 export async function signAndExecuteUnfollowUser(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   followerAddress: string;
   followingAddress: string;
 }): Promise<MySoTransactionBlockResponse> {

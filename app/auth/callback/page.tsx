@@ -26,6 +26,7 @@ import {
 } from '@/lib/mysocial-auth-client';
 import { resolveDisplayAddress } from '@/lib/mysocial-oauth-utils';
 import { consumePopupIntent } from '@/lib/mysocial-popup-handshake';
+import { completeZkLoginRedirect, isZkLoginRedirectCallback } from '@/lib/zklogin/login';
 import { writeCachedPlatformAccess } from '@/lib/trade-platform-gate-storage';
 import { writeTradingSetupCache } from '@/lib/trading-setup-cache';
 
@@ -151,12 +152,18 @@ function CallbackContent() {
         }
 
         const auth = getMySocialAuth();
-        await auth.handleRedirectCallback(href);
-        console.info('[auth/callback] handleRedirectCallback finished');
+        if (isZkLoginRedirectCallback()) {
+          // zkLogin sign-in: prove, load or create the multisig account, bind the session.
+          await completeZkLoginRedirect();
+          console.info('[auth/callback] zkLogin sign-in finished');
+        } else {
+          await auth.handleRedirectCallback(href);
+          console.info('[auth/callback] handleRedirectCallback finished');
+        }
 
         try {
           const cfg = getSofiSwapPlatformConfig(getClientSelectedNetwork());
-          const session = await auth.getSession();
+          const session = await getMySocialAuth().getSession();
           const addr = session ? resolveDisplayAddress(session) : null;
           const network = getClientSelectedNetwork();
           console.info('[auth/callback] platform prefetch setup', {

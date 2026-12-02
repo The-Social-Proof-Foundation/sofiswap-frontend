@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 
 import {
   getOrderbookUserClient,
@@ -17,7 +17,7 @@ export async function executeCancelPoolOrder(input: {
   orderId: string;
   balanceManagerObjectId: string;
   sender: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 }): Promise<MySoTransactionBlockResponse> {
   const client = getMySoJsonRpcClient(input.network);
   const obClient = getOrderbookUserClient(input.obNet, input.balanceManagerObjectId);

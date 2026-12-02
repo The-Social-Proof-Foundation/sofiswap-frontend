@@ -1,4 +1,4 @@
-import { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519'
+import type { Signer } from '@socialproof/myso/cryptography'
 
 import {
   getClientSelectedNetwork,
@@ -204,7 +204,7 @@ export function getCoverPhoto(mysocialProfile: MySocialProfile | null): string {
  */
 export async function createProfile(
   profileData: ProfileCreationData,
-  keypair?: Ed25519Keypair
+  keypair?: Signer
 ): Promise<boolean> {
   try {
     console.log('Creating profile for address:', profileData.address)
@@ -284,7 +284,7 @@ function generateUsernameFromString(input: string): string {
  */
 async function signProfileCreation(
   profileData: ProfileCreationData,
-  keypair: Ed25519Keypair
+  keypair: Signer
 ): Promise<string> {
   try {
     // Create a message to sign from profile data
@@ -353,7 +353,7 @@ export async function checkUsernameAvailability(username: string): Promise<boole
 export async function updateProfile(
   address: string,
   updates: Partial<ProfileCreationData>,
-  keypair?: Ed25519Keypair
+  keypair?: Signer
 ): Promise<boolean> {
   try {
     console.log('Updating profile for address:', address)

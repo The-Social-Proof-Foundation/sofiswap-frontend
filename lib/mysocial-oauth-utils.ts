@@ -112,6 +112,10 @@ export function parseJwtPayload(jwt: string): Record<string, unknown> | null {
 export function resolveDisplayAddress(session: Session): string | null {
   const fromUser = mySoAddressFromString(session.user?.address as string | undefined);
   if (fromUser) return fromUser;
+  // A refreshed session may omit `user.address`; the bound session JWT carries it as `wallet_address`.
+  const sessionJwt = parseJwtPayload(session.session_access_token ?? session.access_token);
+  const fromJwt = mySoAddressFromString(sessionJwt?.wallet_address as string | undefined);
+  if (fromJwt) return fromJwt;
   if (session.id_token) {
     const payload = parseJwtPayload(session.id_token);
     const addr = payload?.address;

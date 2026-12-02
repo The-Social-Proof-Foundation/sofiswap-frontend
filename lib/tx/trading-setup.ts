@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 
 import { augmentRegisterBalanceManagerError } from '@/lib/orderbook/balance-manager-register-errors';
 import {
@@ -110,7 +110,7 @@ function isUnrecoverablePendingLookupError(err: unknown): boolean {
 export async function signAndExecuteTradingSetup(input: {
   network: NetworkType;
   senderAddress: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 }): Promise<MySoTransactionBlockResponse | null> {
   return runTradingSetupExclusive(setupMutexKey(input.network, input.senderAddress), () =>
     signAndExecuteTradingSetupImpl(input)
@@ -120,7 +120,7 @@ export async function signAndExecuteTradingSetup(input: {
 async function createAndPersistPending(input: {
   network: NetworkType;
   senderAddress: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
   client: ReturnType<typeof getMySoJsonRpcClient>;
   orderbookPackageId: string;
   ob: NonNullable<ReturnType<typeof orderbookTradingNetwork>>;
@@ -201,7 +201,7 @@ async function resolvePendingManagerId(input: {
 async function signAndExecuteTradingSetupImpl(input: {
   network: NetworkType;
   senderAddress: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 }): Promise<MySoTransactionBlockResponse | null> {
   const ob = orderbookTradingNetwork(input.network);
   const client = getMySoJsonRpcClient(input.network);

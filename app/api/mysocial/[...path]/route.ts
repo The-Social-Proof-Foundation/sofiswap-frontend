@@ -113,6 +113,15 @@ export async function GET(
   return forward(request, path);
 }
 
+/** `zklogin-salt` and `wallet-vault` writes. */
+export async function PUT(
+  request: NextRequest,
+  ctx: { params: Promise<{ path: string[] }> }
+) {
+  const { path = [] } = await ctx.params;
+  return forward(request, path);
+}
+
 export async function OPTIONS(request: NextRequest) {
   const origin = request.headers.get('origin');
   if (origin && !isAllowedOrigin(origin)) {

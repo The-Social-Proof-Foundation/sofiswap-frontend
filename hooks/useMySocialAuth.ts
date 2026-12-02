@@ -1,14 +1,10 @@
 'use client';
 
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
+import type { Signer } from '@socialproof/myso/cryptography';
 import {
-  PopupBlockedError,
   RateLimitError,
   SessionRevokedError,
-  WALLET_ONLY_ACCESS_TOKEN,
-  type AuthProvider,
   type Session,
-  type WalletCredentials,
 } from '@socialproof/mysocial-auth';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -17,23 +13,22 @@ import {
   isMySocialAuthConfigured,
   MYSOCIAL_AUTH_BROADCAST_SESSION_EVENT,
 } from '@/lib/mysocial-auth-client';
-import {
-  generateKeypairFromSalt,
-  getSaltFromMySocialAuth,
-  resolveDisplayAddress,
-} from '@/lib/mysocial-oauth-utils';
+import { resolveDisplayAddress } from '@/lib/mysocial-oauth-utils';
 import {
   clearAllWalletSigningKeys,
   loadWalletSigningKeypair,
-  storeWalletSigningKey,
 } from '@/lib/mysocial-wallet-signing-storage';
-import { clearGraphqlProfileCacheForPrefix } from '@/lib/graphql-profile-cache';
+import { SocialAccountSigner } from '@/lib/account/account-signer';
+import { clearStoredAccount, readStoredAccount } from '@/lib/account/social-account';
 import {
-  clearPopupIntent,
-  markPopupIntent,
-} from '@/lib/mysocial-popup-handshake';
+  PopupBlockedError,
+  signInWithZkLoginPopup,
+  startZkLoginRedirect,
+  type ZkSignInProvider,
+} from '@/lib/zklogin/login';
+import { clearZkLoginSession } from '@/lib/zklogin/session';
+import { clearGraphqlProfileCacheForPrefix } from '@/lib/graphql-profile-cache';
 import { clearTradeGateOkForPrefix } from '@/lib/trade-platform-gate-storage';
-import { keypairFromWalletCredentials } from '@/lib/wallet-credentials-keypair';
 import {
   SOFISWAP_SELECTED_NETWORK_CHANGE_EVENT,
 } from '@/lib/network-utils';
@@ -75,7 +70,8 @@ function mySocialAuthForceRedirect(): boolean {
 export function useMySocialAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [displayAddress, setDisplayAddress] = useState<string | null>(null);
-  const [keypair, setKeypair] = useState<Ed25519Keypair | null>(null);
+  /** Signs as the session's address: the multisig social account, or a phrase account's key. */
+  const [keypair, setKeypair] = useState<Signer | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [rateLimited, setRateLimited] = useState(false);
@@ -114,71 +110,24 @@ export function useMySocialAuth() {
         setKeypair(null);
         return;
       }
+      setDisplayAddress(addr);
 
       /**
-       * Local Create/Import wallet sessions use the sentinel access token; there is no salt API.
-       * Signing relies on `onWalletCredentials` + sessionStorage (see `signIn`).
+       * Google/Apple sessions sign as the multisig social account {zkLogin, phrase}. Phrase
+       * (Create/Import wallet) sessions sign with the key the auth popup handed to this tab.
        */
-      if (s.access_token === WALLET_ONLY_ACCESS_TOKEN) {
-        setDisplayAddress(addr);
-        const kp = loadWalletSigningKeypair(addr);
-        setKeypair(kp);
-        if (!kp) {
-          console.warn(
-            '[useMySocialAuth] wallet-only session but no tab-stored signing key. Use Create/Import in the auth popup (same tab) so credentials can be saved for this session.'
-          );
-        }
+      const account = readStoredAccount();
+      if (account?.kind === 'social' && account.address === addr.toLowerCase()) {
+        setKeypair(new SocialAccountSigner(account));
         return;
       }
-
-      /**
-       * Do not use `isWalletOnlySession()` to skip salt: that only checks session_access_token +
-       * refresh_token. Many social redirects still have `id_token` / `access_token` for `POST /salt`.
-       */
-      let salt = s.salt;
-      if (!salt) {
-        try {
-          salt = await getSaltFromMySocialAuth(auth);
-        } catch (e) {
-          console.warn('[useMySocialAuth] salt fetch failed; trying stored wallet signing key:', e);
-          setDisplayAddress(addr);
-          setKeypair(loadWalletSigningKeypair(addr));
-          return;
-        }
-      }
-
-      const sub =
-        s.sub ||
-        (typeof s.user?.sub === 'string' ? s.user.sub : '') ||
-        (typeof s.user?.id === 'string' ? s.user.id : '');
-
-      if (!sub || !salt) {
-        setDisplayAddress(addr);
-        setKeypair(loadWalletSigningKeypair(addr));
-        console.warn(
-          '[useMySocialAuth] missing sub or salt after fetch; keypair only if wallet storage exists'
-        );
-        return;
-      }
-
-      const kp = await generateKeypairFromSalt(sub, salt);
-      const derived = kp.getPublicKey().toMySoAddress();
-
-      if (addr) {
-        if (derived.toLowerCase() !== addr.toLowerCase()) {
-          console.warn(
-            '[useMySocialAuth] derived address does not match session; trying stored wallet signing key'
-          );
-          setDisplayAddress(addr);
-          setKeypair(loadWalletSigningKeypair(addr));
-          return;
-        }
-        setDisplayAddress(addr);
-      } else {
-        setDisplayAddress(derived);
-      }
-
+      const kp = loadWalletSigningKeypair(addr);
       setKeypair(kp);
+      if (!kp) {
+        console.warn(
+          '[useMySocialAuth] signed in without a signer on this tab. Sign out and sign in again to trade.'
+        );
+      }
     } catch (e) {
       if (e instanceof SessionRevokedError) {
         const a = getMySocialAuthOrNull();
@@ -217,49 +166,33 @@ export function useMySocialAuth() {
     };
   }, [syncSession]);
 
-  const onWalletCredentials = useCallback((credentials: WalletCredentials) => {
-    try {
-      const kp = keypairFromWalletCredentials(credentials);
-      storeWalletSigningKey(credentials.address, kp.getSecretKey());
-    } catch (e) {
-      console.warn('[useMySocialAuth] onWalletCredentials:', e);
-    }
-  }, []);
-
   const signIn = useCallback(
-    async (provider: AuthProvider = 'none') => {
-      const auth = getMySocialAuthOrNull();
-      if (!auth) throw new Error('MySocial Auth is not configured');
+    async (provider: ZkSignInProvider = 'none') => {
+      if (!getMySocialAuthOrNull()) throw new Error('MySocial Auth is not configured');
       setIsSigningIn(true);
       setAuthError(null);
-      const signInOpts = { provider, onWalletCredentials } satisfies {
-        provider: AuthProvider;
-        onWalletCredentials: typeof onWalletCredentials;
-      };
       try {
         if (shouldUseRedirect() || mySocialAuthForceRedirect()) {
-          await auth.signIn({ ...signInOpts, mode: 'redirect' });
+          await startZkLoginRedirect(provider);
           return;
         }
 
         try {
-          // Lets the callback relay accept this popup's result, and only this one.
-          markPopupIntent();
-          await auth.signIn({ ...signInOpts, mode: 'popup' });
+          await signInWithZkLoginPopup(provider);
           await syncSession();
         } catch (e) {
           if (e instanceof PopupBlockedError) {
-            clearPopupIntent();
-            await auth.signIn({ ...signInOpts, mode: 'redirect' });
+            await startZkLoginRedirect(provider);
             return;
           }
+          setAuthError(e instanceof Error ? e.message : 'Sign-in failed');
           throw e;
         }
       } finally {
         setIsSigningIn(false);
       }
     },
-    [onWalletCredentials, syncSession]
+    [syncSession]
   );
 
   const signOut = useCallback(async (options?: { redirectTo?: string }) => {
@@ -268,6 +201,8 @@ export function useMySocialAuth() {
       await auth.signOut().catch(() => {});
     }
     clearAllWalletSigningKeys();
+    clearStoredAccount();
+    clearZkLoginSession();
     clearTradeGateOkForPrefix();
     clearGraphqlProfileCacheForPrefix();
     setSession(null);

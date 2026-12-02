@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoJsonRpcClient, MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 import type { Transaction } from '@socialproof/myso/transactions';
 
 import { getMySoGraphQLClient } from '@/lib/myso-graphql-client';
@@ -213,7 +213,7 @@ function assertSucceeded(response: MySoTransactionBlockResponse, label: string):
 
 async function executeAndWait(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   label: string;
   forceSponsored?: boolean;
@@ -365,7 +365,7 @@ export async function resolvePostTransactionContext(input: {
 
 export async function executeEnableSpt(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   tokenType: SptTokenType;
   subjectObjectId: string;
@@ -396,7 +396,7 @@ export async function executeEnableSpt(input: {
 
 export async function executeLaunchSpt(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   reservationPoolId: string;
 }): Promise<MySoTransactionBlockResponse> {
@@ -423,7 +423,7 @@ export async function executeLaunchSpt(input: {
 
 export async function executeReserveSpt(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   tokenType: SptTokenType;
   reservationPoolId: string;
@@ -551,7 +551,7 @@ export async function executeReserveSpt(input: {
 
 export async function executeWithdrawSptReservation(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   tokenType: SptTokenType;
   reservationPoolId: string;
@@ -624,7 +624,7 @@ export async function executeWithdrawSptReservation(input: {
 
 export async function executeBuySpt(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   poolId: string;
   tokenAmount: bigint;
@@ -688,7 +688,7 @@ export async function executeBuySpt(input: {
 
 export async function executeSellSpt(input: {
   network: NetworkType;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   poolId: string;
   tokenAmount: bigint;

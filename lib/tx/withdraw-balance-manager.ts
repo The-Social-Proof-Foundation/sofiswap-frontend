@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 
 import {
   getOrderbookUserClient,
@@ -27,7 +27,7 @@ export async function executeWithdrawFromBalanceManager(input: {
   amount: number;
   recipient: string;
   sender: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 }): Promise<MySoTransactionBlockResponse> {
   if (input.network !== input.obNet) throw new Error('The selected market and wallet networks do not match.');
   const coin = orderbookCoinsForSdkNetwork(input.obNet)[input.coinKey];

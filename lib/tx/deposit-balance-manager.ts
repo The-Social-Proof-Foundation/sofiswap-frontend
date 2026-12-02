@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 
 import { coinWithBalance } from '@socialproof/myso/transactions';
 import { orderbookPluginOptionsForNetwork } from '@/lib/orderbook/sdk-surface';
@@ -22,7 +22,7 @@ export async function executeDepositIntoBalanceManager(input: {
   coinKey: string;
   amount: number;
   sender: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 }): Promise<MySoTransactionBlockResponse> {
   const client = getMySoJsonRpcClient(input.network);
   if (input.network !== input.obNet) throw new Error('The selected market and wallet networks do not match.');

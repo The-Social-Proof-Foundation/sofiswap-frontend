@@ -1,6 +1,6 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoJsonRpcClient } from '@socialproof/myso/jsonRpc';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 import { Transaction } from '@socialproof/myso/transactions';
 
 import { executeSponsoredTransaction, reserveGas } from '@/lib/gas-pool';
@@ -105,7 +105,7 @@ export function normalizeSponsoredExecuteToBlockResponse(
 export interface ExecuteTransactionWithSmartGasParams {
   network: NetworkType;
   client: MySoJsonRpcClient;
-  signer: Ed25519Keypair;
+  signer: Signer;
   sender: string;
   /** Mutates a fresh `Transaction` with `setSender` already applied. */
   build: (tx: Transaction, context: { sponsored: boolean }) => void;

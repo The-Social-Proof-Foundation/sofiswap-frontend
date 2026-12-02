@@ -7,6 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import { NetworkProvider } from '@/lib/network-provider';
 import { CookieConsent } from '@/components/cookie-consent';
 import { MySocialAuthBroadcastListener } from '@/components/providers/mysocial-auth-broadcast-listener';
+import { RecoverySaltGate } from '@/components/providers/recovery-salt-gate';
 import ThemeFavicon from '@/components/theme-favicon';
 const inter = Inter({ subsets: ['latin'] });
 
@@ -31,6 +32,7 @@ export default function RootLayout({
             disableTransitionOnChange={false}
           >
             <MySocialAuthBroadcastListener />
+            <RecoverySaltGate />
             {children}
             <Toaster />
             <CookieConsent />

@@ -1,9 +1,9 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type {
   DryRunTransactionBlockResponse,
   MySoJsonRpcClient,
   MySoTransactionBlockResponse,
 } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 import { Transaction } from '@socialproof/myso/transactions';
 
 import { findCreatedBalanceManagerObjectId } from '@/lib/orderbook/balance-manager-effects';
@@ -145,7 +145,7 @@ type JoinPlatformInput = {
   network: NetworkType;
   config: SofiSwapPlatformConfig;
   senderAddress: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
 };
 const joining = new Map<string, Promise<MySoTransactionBlockResponse>>();
 

@@ -1,5 +1,5 @@
+import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519';
 import { OrderType, SelfMatchingOptions } from '@socialproof/orderbook';
 
 import {
@@ -27,7 +27,7 @@ export async function executePlaceLimitOrder(input: {
   quantity: number;
   clientOrderId: string;
   sender: string;
-  signer: Ed25519Keypair;
+  signer: Signer;
   postOnly?: boolean;
 }): Promise<MySoTransactionBlockResponse> {
   const client = getMySoJsonRpcClient(input.network);
