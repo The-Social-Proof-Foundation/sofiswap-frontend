@@ -49,7 +49,7 @@
     "@react-email/render": "^1.4.0",
     "@sehaj23/react-spotlight-search": "^1.0.2",
     "@socialproof/dapp-kit-react": "^0.0.4",
-    "@socialproof/myso": "^0.0.4",
+    "@socialproof/myso": "0.1.1",
     "@socialproof/mysocial-auth": "^0.12.0",
     "@socialproof/orderbook": "file:../myso-ts-sdks/packages/orderbook",
     "@splinetool/runtime": "^1.12.92",

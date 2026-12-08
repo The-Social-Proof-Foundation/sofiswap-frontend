@@ -8,8 +8,14 @@
  */
 
 import * as bip39 from 'bip39'
-import { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519'
+import type { Keypair } from '@socialproof/myso/cryptography'
 
+import {
+  ACCOUNT_KEY_DERIVATION_PATH,
+  deriveAccountKeys,
+  simpleSignature,
+  type AccountKeys,
+} from '@/lib/account/phrase-keys'
 import {
   bytesToHex,
   isPhraseMember,
@@ -26,7 +32,13 @@ import {
 } from '@/lib/wallet-vault/crypto'
 import { enrollDeviceMnemonic, readDeviceMnemonic } from '@/lib/wallet-vault/device-key'
 
-export const DERIVATION_PATH = "m/44'/6976'/0'/0'/0'"
+export { simpleSignature }
+
+/** Derive the account's keys from `mnemonic`; `null` when it isn't this account's phrase. */
+export function accountKeysForMnemonic(account: StoredAccount, mnemonic: string): AccountKeys | null {
+  const keys = deriveAccountKeys(mnemonic)
+  return isPhraseMember(account, keys.accountKey) ? keys : null
+}
 
 type AccountResponse = {
   address: string
@@ -35,7 +47,7 @@ type AccountResponse = {
   session_access_token?: string
 }
 
-function sessionSubject(accessToken: string): string {
+export function sessionSubject(accessToken: string): string {
   const payload = accessToken.split('.')[1] ?? ''
   const padded = payload.replace(/-/g, '+').replace(/_/g, '/')
   const json = JSON.parse(atob(padded.padEnd(padded.length + ((4 - (padded.length % 4)) % 4), '='))) as {
@@ -52,19 +64,6 @@ function sessionIssuerAndSub(accessToken: string): { iss: string; sub: string } 
   if (split <= 0) throw new Error('A Google or Apple session is required.')
   const iss = subject.slice(0, split)
   return { iss: iss.startsWith('https://') ? iss : `https://${iss}`, sub: subject.slice(split + 1) }
-}
-
-/** Ed25519 SimpleSignature (base64 `00 || sig || pk`) over UTF-8 `message`, as the salt service verifies. */
-async function simpleSignature(keypair: Ed25519Keypair, message: string): Promise<string> {
-  const signature = await keypair.sign(new TextEncoder().encode(message))
-  const publicKey = keypair.getPublicKey().toRawBytes()
-  const bytes = new Uint8Array(1 + signature.length + publicKey.length)
-  bytes[0] = 0
-  bytes.set(signature, 1)
-  bytes.set(publicKey, 1 + signature.length)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i])
-  return btoa(binary)
 }
 
 async function errorDetail(response: Response): Promise<string> {
@@ -85,11 +84,11 @@ async function uploadVault(input: {
   accessToken: string
   account: StoredAccount
   mnemonic: string
-  keypair: Ed25519Keypair
+  keypair: Keypair
 }): Promise<void> {
   const { record } = await sealVault({
     address: input.account.address,
-    plaintext: { kind: 'mnemonic', mnemonic: input.mnemonic, derivationPath: DERIVATION_PATH },
+    plaintext: { kind: 'mnemonic', mnemonic: input.mnemonic, derivationPath: ACCOUNT_KEY_DERIVATION_PATH },
     recoveryIkm: recoveryIkmForMnemonic(input.mnemonic),
     recoveryInfo: MNEMONIC_RECOVERY_INFO,
   })
@@ -116,9 +115,9 @@ async function repairMissingVault(accessToken: string, account: StoredAccount): 
   if (vault.status !== 404) return
   const mnemonic = await readDeviceMnemonic().catch(() => null)
   if (!mnemonic) return
-  const keypair = Ed25519Keypair.deriveKeypair(mnemonic, DERIVATION_PATH)
-  if (!isPhraseMember(account, keypair)) return
-  await uploadVault({ accessToken, account, mnemonic, keypair })
+  const keys = accountKeysForMnemonic(account, mnemonic)
+  if (!keys) return
+  await uploadVault({ accessToken, account, mnemonic, keypair: keys.accountKey })
 }
 
 /**
@@ -148,8 +147,10 @@ export async function ensureSocialAccount(input: {
   if (existing.status !== 404) throw new Error(`Could not load your account${await errorDetail(existing)}`)
 
   // First sign-in: the phrase is made here and never leaves this browser except as ciphertext.
+  // The phrase member is ML-DSA-65, so the account keeps authorizing once the network requires
+  // post-quantum authorization.
   const mnemonic = bip39.generateMnemonic(128)
-  const keypair = Ed25519Keypair.deriveKeypair(mnemonic, DERIVATION_PATH)
+  const { accountKey: keypair } = deriveAccountKeys(mnemonic)
   const phrasePublicKey = bytesToHex(keypair.getPublicKey().toRawBytes())
   const { iss, sub } = sessionIssuerAndSub(input.accessToken)
   if (iss !== input.zkLogin.iss) throw new Error('Session issuer does not match zkLogin.')

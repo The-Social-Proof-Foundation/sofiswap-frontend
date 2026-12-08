@@ -1,5 +1,6 @@
 'use client';
 
+import { signOutWithBackupCheck } from '@/lib/account/backup';
 import type { Signer } from '@socialproof/myso/cryptography';
 import {
   RateLimitError,
@@ -195,7 +196,7 @@ export function useMySocialAuth() {
     [syncSession]
   );
 
-  const signOut = useCallback(async (options?: { redirectTo?: string }) => {
+  const finishSignOut = useCallback(async (options?: { redirectTo?: string }) => {
     const auth = getMySocialAuthOrNull();
     if (auth) {
       await auth.signOut().catch(() => {});
@@ -216,6 +217,10 @@ export function useMySocialAuth() {
       }
     }
   }, []);
+
+  const signOut = useCallback(async (options?: { redirectTo?: string }) => {
+    await signOutWithBackupCheck(() => void finishSignOut(options));
+  }, [finishSignOut]);
 
   return {
     isConfigured: configured,

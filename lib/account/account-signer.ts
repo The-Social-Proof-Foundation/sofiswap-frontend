@@ -1,36 +1,36 @@
 /**
- * Signing as a Google/Apple social account: the 1-of-2 multisig {zkLogin, phrase Ed25519}.
+ * Signing as a Google/Apple social account: the 1-of-2 multisig {zkLogin, phrase ML-DSA-65}.
  *
  * Mirrors `SocialAccountSigner` in myso-ts-sdks (not in the published @socialproof/myso yet) and
  * mysocial-frontend's `socialAccountSignature`: one member signs, the phrase key when its phrase is
  * on this device, otherwise the zkLogin member (ephemeral key + proof), and the member signature
- * is wrapped in the account multisig. Every caller that takes a `Signer` (signAndExecuteTransaction,
+ * is wrapped in the account multisig. Once the network requires post-quantum authorization only the
+ * phrase member signs; there is no zkLogin fallback. Every caller that takes a `Signer` (signAndExecuteTransaction,
  * sponsored execution, signPersonalMessage) works unchanged.
  */
 
-import { Signer, type SignatureScheme } from '@socialproof/myso/cryptography'
-import { Ed25519Keypair } from '@socialproof/myso/keypairs/ed25519'
+import { Signer, type Keypair, type SignatureScheme } from '@socialproof/myso/cryptography'
 import type { MultiSigPublicKey } from '@socialproof/myso/multisig'
 
-import { DERIVATION_PATH } from '@/lib/account/ensure-social-account'
-import { isPhraseMember, socialAccountPublicKey, type StoredAccount } from '@/lib/account/social-account'
+import { accountKeysForMnemonic } from '@/lib/account/ensure-social-account'
+import { requirePqAuthorization } from '@/lib/account/pq-authorization'
+import { socialAccountPublicKey, type StoredAccount } from '@/lib/account/social-account'
 import { readDeviceMnemonic } from '@/lib/wallet-vault/device-key'
 import { zkLoginMemberSignature } from '@/lib/zklogin/session'
 
 type Intent = 'TransactionData' | 'PersonalMessage'
 
 /** The account's phrase key, when its phrase is stored on this browser. */
-async function phraseMemberOnDevice(account: StoredAccount): Promise<Ed25519Keypair | null> {
+async function phraseMemberOnDevice(account: StoredAccount): Promise<Keypair | null> {
   const mnemonic = await readDeviceMnemonic().catch(() => null)
   if (!mnemonic) return null
-  const keypair = Ed25519Keypair.deriveKeypair(mnemonic, DERIVATION_PATH)
-  return isPhraseMember(account, keypair) ? keypair : null
+  return accountKeysForMnemonic(account, mnemonic)?.accountKey ?? null
 }
 
 export class SocialAccountSigner extends Signer {
   readonly #account: StoredAccount
   readonly #publicKey: MultiSigPublicKey
-  #phrase: Ed25519Keypair | null | undefined
+  #phrase: Keypair | null | undefined
 
   constructor(account: StoredAccount) {
     super()
@@ -62,6 +62,9 @@ export class SocialAccountSigner extends Signer {
           ? await this.#phrase.signTransaction(bytes)
           : await this.#phrase.signPersonalMessage(bytes)
       return signature
+    }
+    if (await requirePqAuthorization().catch(() => false)) {
+      throw new Error('Add your recovery phrase on this device to sign.')
     }
     const zk = await zkLoginMemberSignature(bytes, intent)
     if (!zk) throw new Error('Sign in again with Google or Apple to sign.')

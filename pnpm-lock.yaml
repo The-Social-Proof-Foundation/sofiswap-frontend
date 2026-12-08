@@ -6,7 +6,7 @@ settings:
 
 overrides:
   '@socialproof/bcs': 0.0.2
-  '@socialproof/orderbook>@socialproof/myso': ^0.0.4
+  '@socialproof/orderbook>@socialproof/myso': 0.1.1
 
 patchedDependencies:
   '@sehaj23/react-spotlight-search@1.0.2':
@@ -127,16 +127,16 @@ importers:
         version: 1.0.2(patch_hash=7acdd04e8254b9671adbeefd1dc766d8d518da5af439c72020697e2cd5ec2a58)(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@mui/icons-material@5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)
       '@socialproof/dapp-kit-react':
         specifier: ^0.0.4
-        version: 0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(@types/react@18.3.23)(react@18.2.0)(typescript@5.8.3)
+        version: 0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(@types/react@18.3.23)(react@18.2.0)(typescript@5.8.3)
       '@socialproof/myso':
-        specifier: ^0.0.4
-        version: 0.0.4(typescript@5.8.3)
+        specifier: 0.1.1
+        version: 0.1.1(typescript@5.8.3)
       '@socialproof/mysocial-auth':
         specifier: ^0.12.0
         version: 0.12.0
       '@socialproof/orderbook':
         specifier: file:../myso-ts-sdks/packages/orderbook
-        version: file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.0.4(typescript@5.8.3))
+        version: file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.1.1(typescript@5.8.3))
       '@splinetool/runtime':
         specifier: ^1.12.92
         version: 1.12.92
@@ -273,19 +273,19 @@ importers:
 
 packages:
 
-  '@0no-co/graphql.web@1.2.0':
-    resolution: {integrity: sha512-/1iHy9TTr63gE1YcR5idjx8UREz1s0kFhydf3bBLCXyqjhkIc6igAzTOx3zPifCwFR87tsh/4Pa9cNts6d2otw==}
+  '@0no-co/graphql.web@1.3.4':
+    resolution: {integrity: sha512-imSwulOeDQodRy/olQmVEo2PiY6ntjkZ9eiGdw6lMYylh/tay9b7MusyJBmEnkL8GiKRKr6ltr+D42mY5bd8Bg==}
     peerDependencies:
-      graphql: ^14.0.0 || ^15.0.0 || ^16.0.0
+      graphql: ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
     peerDependenciesMeta:
       graphql:
         optional: true
 
-  '@0no-co/graphqlsp@1.15.4':
-    resolution: {integrity: sha512-Nt1DVHcZ08lKRKwhiU0amXH77fSdrO6DzyjLE0DkCxfbM/N1SAs32d76y1xtCzM5H9eT0iDS7SdksgRXWJu05g==}
+  '@0no-co/graphqlsp@1.19.0':
+    resolution: {integrity: sha512-O/NnwSzxUANS2uw9E5BER5SSlns9ogREhn/bIKnDshIzjqyFj+42PpUd6ZomgXLwDdDjbx7o8SueIETkbhCKNg==}
     peerDependencies:
       graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-      typescript: ^5.0.0 || ^6.0.0
+      typescript: ^5.0.0 || ^6.0.0 || ^7.1.0-0
 
   '@alloc/quick-lru@5.2.0':
     resolution: {integrity: sha512-UrcABB+4bUrFABwbluTIBErXwvbsU/V7TZWfmbgJfbkwiBuziS9gxdODUyuiecfdGQ85jglMW6juS3+z5TsKLw==}
@@ -744,25 +744,25 @@ packages:
   '@floating-ui/utils@0.2.11':
     resolution: {integrity: sha512-RiB/yIh78pcIxl6lLMG0CgBXAZ2Y0eVHqMPYugu+9U0AeT6YBeiJpf7lbdJNIugFP5SIjwNRgo4DhR1Qxi26Gg==}
 
-  '@gql.tada/cli-utils@1.7.3':
-    resolution: {integrity: sha512-3iQY5E/jvv3Lnh6D1Mh7zr+Bb9C/TGk1DHkm+lbIjQBnZAu2m+BcTcr1e3spUt6Aa6HG/xAN2XxpbWw9oZALEg==}
+  '@gql.tada/cli-utils@1.9.6':
+    resolution: {integrity: sha512-kCtYP36vQbeMJgHtp8baoZTXUObuq6GPu+eHPoS05u2J9pmnfETEicorEQpOJxB1klqQRC+4JA/8TZVMeCA9rQ==}
     peerDependencies:
-      '@0no-co/graphqlsp': ^1.12.13
-      '@gql.tada/svelte-support': 1.0.2
-      '@gql.tada/vue-support': 1.0.2
+      '@0no-co/graphqlsp': ^1.16.0
+      '@gql.tada/svelte-support': 1.0.3
+      '@gql.tada/vue-support': 1.0.3
       graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-      typescript: ^5.0.0 || ^6.0.0
+      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       '@gql.tada/svelte-support':
         optional: true
       '@gql.tada/vue-support':
         optional: true
 
-  '@gql.tada/internal@1.0.9':
-    resolution: {integrity: sha512-Bp8yi+kLrzIJ3l5Dfxhz48H4OCH2LCX+pShaPcJgh+oiBt6clrjUKDYNDD3Z78aDQ3+Tyrxe4dd0MfLgpSLPPg==}
+  '@gql.tada/internal@1.3.0':
+    resolution: {integrity: sha512-PDxUsI+EVBZlD1orBYuyQ9aDDOB0InQSskATFTfloVID4+BMTvk1HLOW/X12sOftR3rw+0XSdt3uVT7A756Jvg==}
     peerDependencies:
       graphql: ^15.5.0 || ^16.0.0 || ^17.0.0
-      typescript: ^5.0.0 || ^6.0.0
+      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
 
   '@graphql-typed-document-node/core@3.2.0':
     resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
@@ -1119,8 +1119,16 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@noble/curves@2.2.0':
-    resolution: {integrity: sha512-T/BoHgFXirb0ENSPBquzX0rcjXeM6Lo892a2jlYJkqk83LqZx0l1Of7DzlKJ6jkpvMrkHSnAcgb5JegL8SeIkQ==}
+  '@noble/ciphers@2.4.0':
+    resolution: {integrity: sha512-AnjFn0Jv92laAkvMrghlFZq4qQCIN/4DxFV/eooqtC2YTjB7kBeLMS2T9KJX4Dn+ZVXLOwK0lSgqDtx9gvxtiw==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.4.0':
+    resolution: {integrity: sha512-P4/62zrgfH33CneE3Dn4WhJVA22YUU0eR51wKIan4NVRvwsA0YnPTwWGpNbpuacSujmSFLvyzpyuR30+fbq2Ew==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.5.0':
+    resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
     engines: {node: '>= 20.19.0'}
 
   '@noble/hashes@1.8.0':
@@ -1129,6 +1137,18 @@ packages:
 
   '@noble/hashes@2.2.0':
     resolution: {integrity: sha512-IYqDGiTXab6FniAgnSdZwgWbomxpy9FtYvLKs7wCUs2a8RkITG+DFGO1DM9cr+E3/RgADRpFjrKVaJ1z6sjtEg==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@2.4.0':
+    resolution: {integrity: sha512-X5XaVWZIBCT7HHZGm5I7ZQXDwLG+bGXuSrMQAW+7Zvl87h1kmc1ZB1VSRJcpUfoUrGQp4Fkoxm5kZ+Ms+aW+eA==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/hashes@2.5.0':
+    resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/post-quantum@0.7.1':
+    resolution: {integrity: sha512-+P9981IiAnVh+rmcubozzVwrEy3XsN/tMhTnvsjV9VDaYpOnNCqWqKo2FLWxbu92YHfjGIlE5XnW175UK+ln+Q==}
     engines: {node: '>= 20.19.0'}
 
   '@nodelib/fs.scandir@2.1.5':
@@ -1964,11 +1984,14 @@ packages:
   '@scure/base@2.2.0':
     resolution: {integrity: sha512-b8XEupJibegiXV+tDUseI8oLQc8ei3d/4Jkb2RpbHh3MfE054ov3uIz2dhFkB3FI8iwYkEh0gGCApkrYggkPNg==}
 
-  '@scure/bip32@2.2.0':
-    resolution: {integrity: sha512-zFr7t2F+a9+5tB7QbarF2HQNYrgjCNaoLAupZdKkrFMYMozJf5zqH2WJCQibMzm1qQ0QogrxVGO3qXfQDYMaQg==}
+  '@scure/base@2.4.0':
+    resolution: {integrity: sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg==}
 
-  '@scure/bip39@2.2.0':
-    resolution: {integrity: sha512-T/Bj/YvYMNkIPq6EENO6/rcs2e7qTNuyoUXf0KBFDmp0ZDu0H2X4Lq6yC3i0c8PcWkov5EbW+yQZZbdMmk154A==}
+  '@scure/bip32@2.4.0':
+    resolution: {integrity: sha512-i3DS0CptAocyvqE4n3SUkpzeQK4vJMFwWLofTwRiiKo2aWojBOfyMCgfKw9HVpO6fSY5AK86sHS/Uzn8kK9Few==}
+
+  '@scure/bip39@2.4.0':
+    resolution: {integrity: sha512-82dxFbZUYboyOf0AXiydsQrFQ5Q4h9mX+O2UkE91ROYmsc0BKMGZLwDmy96Jpa2+vrtoxomjUhy1RPIgH/r2nA==}
 
   '@sehaj23/react-spotlight-search@1.0.2':
     resolution: {integrity: sha512-mbgTqTXoXc338jhNE/bxTXnw6x7T5STVJzuwhciS988U9HWAEFHgr0nK661fl2feOclR3w0c6QwLAvWkGx4CqA==}
@@ -1997,8 +2020,8 @@ packages:
       '@types/react': '>=17.0.0'
       react: '>=17.0.0'
 
-  '@socialproof/myso@0.0.4':
-    resolution: {integrity: sha512-3SbHrYfv9JdoFQuKAcdWXPUc7viVeMtkmm2/fnQiK7lvg0kmFKt00JEt1apDlG1T0ltPv/uMYUv3hL+cerRDyQ==}
+  '@socialproof/myso@0.1.1':
+    resolution: {integrity: sha512-M4+46xaBBUTQRXq9isxOAkE4Li9iG6QQ3OTcsXbHFapsfBUEsRgmHuEeA9ZuOp2DRI5KkesLeI7LjR40TntmXw==}
     engines: {node: '>=22'}
 
   '@socialproof/mysocial-auth@0.12.0':
@@ -2008,7 +2031,7 @@ packages:
     resolution: {directory: ../myso-ts-sdks/packages/orderbook, type: directory}
     engines: {node: '>=22'}
     peerDependencies:
-      '@socialproof/myso': ^0.0.4
+      '@socialproof/myso': 0.1.1
 
   '@socialproof/slush-wallet@0.0.4':
     resolution: {integrity: sha512-yPvXqmiTl2Wc5SqjwP7LO8Qru7ACi4YpWyVzjSUIzmkBvLxH3Z3BjOTU2BYv4zBsbAYYQpsREpbeurlDf3/6fQ==}
@@ -3115,11 +3138,11 @@ packages:
     resolution: {integrity: sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==}
     engines: {node: '>= 0.4'}
 
-  gql.tada@1.9.2:
-    resolution: {integrity: sha512-QxRHVpxtrOVdYXz6oavq0lBM+Zdp0swapLGJcD4SLpXDcsD337BHDFrzqqjfkbepv0sSAiO0LGabu1kI5D5Gyg==}
+  gql.tada@1.11.6:
+    resolution: {integrity: sha512-MEYdfHwkO7wrFwDQhV925ESNGwSuMaOYmM471AlJORGt7Zu0/ytbquVq9pbn16RpH1LUjinhYInhju2ItJQd4g==}
     hasBin: true
     peerDependencies:
-      typescript: ^5.0.0 || ^6.0.0
+      typescript: ^5.0.0 || ^6.0.0 || ^7.0.0 || ^8.0.0
 
   graphemer@1.4.0:
     resolution: {integrity: sha512-EtKwoO6kxCL9WO5xipiHTZlSzBm7WLT627TqC/uVRd0HKmq8NXyebnNYxDoBi7wt8eTWrUrKXCOVaFq9x1kgag==}
@@ -3403,6 +3426,9 @@ packages:
     resolution: {integrity: sha512-XmOWe7eyHYH14cLdVPoyg+GOH3rYX++KpzrylJwSW98t3Nk+U8XOl8FWKOgwtzdb8lXGf6zYwDUzeHMWfxasyg==}
     engines: {node: '>=6'}
     hasBin: true
+
+  jsonc-parser@3.3.1:
+    resolution: {integrity: sha512-HUgH65KyejrUFPvHFPbqOY0rsFip3Bo5wb4ngvdi1EpCYWUQDC5V+Y7mZws+DLkr4M//zQJoanu1SP+87Dv1oQ==}
 
   jsx-ast-utils@3.3.5:
     resolution: {integrity: sha512-ZZow9HBI5O6EPgSJLUb8n2NKgmVWTwCvHGwFuJlMjvLFqlGG6pjirPhtdsseaLZjSibD8eegzmYpUZwoIlj2cQ==}
@@ -4437,13 +4463,13 @@ packages:
 
 snapshots:
 
-  '@0no-co/graphql.web@1.2.0(graphql@16.14.0)':
+  '@0no-co/graphql.web@1.3.4(graphql@16.14.0)':
     optionalDependencies:
       graphql: 16.14.0
 
-  '@0no-co/graphqlsp@1.15.4(graphql@16.14.0)(typescript@5.8.3)':
+  '@0no-co/graphqlsp@1.19.0(graphql@16.14.0)(typescript@5.8.3)':
     dependencies:
-      '@gql.tada/internal': 1.0.9(graphql@16.14.0)(typescript@5.8.3)
+      '@gql.tada/internal': 1.3.0(graphql@16.14.0)(typescript@5.8.3)
       graphql: 16.14.0
       typescript: 5.8.3
 
@@ -4800,17 +4826,18 @@ snapshots:
 
   '@floating-ui/utils@0.2.11': {}
 
-  '@gql.tada/cli-utils@1.7.3(@0no-co/graphqlsp@1.15.4(graphql@16.14.0)(typescript@5.8.3))(graphql@16.14.0)(typescript@5.8.3)':
+  '@gql.tada/cli-utils@1.9.6(@0no-co/graphqlsp@1.19.0(graphql@16.14.0)(typescript@5.8.3))(graphql@16.14.0)(typescript@5.8.3)':
     dependencies:
-      '@0no-co/graphqlsp': 1.15.4(graphql@16.14.0)(typescript@5.8.3)
-      '@gql.tada/internal': 1.0.9(graphql@16.14.0)(typescript@5.8.3)
+      '@0no-co/graphqlsp': 1.19.0(graphql@16.14.0)(typescript@5.8.3)
+      '@gql.tada/internal': 1.3.0(graphql@16.14.0)(typescript@5.8.3)
       graphql: 16.14.0
       typescript: 5.8.3
 
-  '@gql.tada/internal@1.0.9(graphql@16.14.0)(typescript@5.8.3)':
+  '@gql.tada/internal@1.3.0(graphql@16.14.0)(typescript@5.8.3)':
     dependencies:
-      '@0no-co/graphql.web': 1.2.0(graphql@16.14.0)
+      '@0no-co/graphql.web': 1.3.4(graphql@16.14.0)
       graphql: 16.14.0
+      jsonc-parser: 3.3.1
       typescript: 5.8.3
 
   '@graphql-typed-document-node/core@3.2.0(graphql@16.14.0)':
@@ -5098,13 +5125,29 @@ snapshots:
   '@next/swc-win32-x64-msvc@15.5.18':
     optional: true
 
-  '@noble/curves@2.2.0':
+  '@noble/ciphers@2.4.0': {}
+
+  '@noble/curves@2.4.0':
     dependencies:
-      '@noble/hashes': 2.2.0
+      '@noble/hashes': 2.4.0
+
+  '@noble/curves@2.5.0':
+    dependencies:
+      '@noble/hashes': 2.5.0
 
   '@noble/hashes@1.8.0': {}
 
   '@noble/hashes@2.2.0': {}
+
+  '@noble/hashes@2.4.0': {}
+
+  '@noble/hashes@2.5.0': {}
+
+  '@noble/post-quantum@0.7.1':
+    dependencies:
+      '@noble/ciphers': 2.4.0
+      '@noble/curves': 2.4.0
+      '@noble/hashes': 2.4.0
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -5962,16 +6005,17 @@ snapshots:
 
   '@scure/base@2.2.0': {}
 
-  '@scure/bip32@2.2.0':
-    dependencies:
-      '@noble/curves': 2.2.0
-      '@noble/hashes': 2.2.0
-      '@scure/base': 2.2.0
+  '@scure/base@2.4.0': {}
 
-  '@scure/bip39@2.2.0':
+  '@scure/bip32@2.4.0':
     dependencies:
-      '@noble/hashes': 2.2.0
-      '@scure/base': 2.2.0
+      '@noble/curves': 2.4.0
+      '@noble/hashes': 2.4.0
+      '@scure/base': 2.4.0
+
+  '@scure/bip39@2.4.0':
+    dependencies:
+      '@noble/hashes': 2.4.0
 
   '@sehaj23/react-spotlight-search@1.0.2(patch_hash=7acdd04e8254b9671adbeefd1dc766d8d518da5af439c72020697e2cd5ec2a58)(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@mui/icons-material@5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react@18.2.0))(@types/react@18.3.23)(react-dom@18.2.0(react@18.2.0))(react@18.2.0))(react-dom@18.2.0(react@18.2.0))(react@18.2.0)':
     dependencies:
@@ -5993,16 +6037,16 @@ snapshots:
       '@scure/base': 2.2.0
       '@socialproof/utils': 0.0.2
 
-  '@socialproof/dapp-kit-core@0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(typescript@5.8.3)':
+  '@socialproof/dapp-kit-core@0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(typescript@5.8.3)':
     dependencies:
       '@floating-ui/dom': 1.7.6
       '@lit-labs/scoped-registry-mixin': 1.0.4
       '@lit/task': 1.0.3
       '@nanostores/lit': 0.2.3(lit@3.3.2)(nanostores@1.3.0)
-      '@socialproof/myso': 0.0.4(typescript@5.8.3)
-      '@socialproof/slush-wallet': 0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(typescript@5.8.3)
+      '@socialproof/myso': 0.1.1(typescript@5.8.3)
+      '@socialproof/slush-wallet': 0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(typescript@5.8.3)
       '@socialproof/utils': 0.0.2
-      '@socialproof/wallet-standard': 0.0.2(@socialproof/myso@0.0.4(typescript@5.8.3))
+      '@socialproof/wallet-standard': 0.0.2(@socialproof/myso@0.1.1(typescript@5.8.3))
       '@wallet-standard/ui': 1.0.2
       '@wallet-standard/ui-registry': 1.1.0
       '@webcomponents/scoped-custom-element-registry': 0.0.10
@@ -6011,11 +6055,11 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@socialproof/dapp-kit-react@0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(@types/react@18.3.23)(react@18.2.0)(typescript@5.8.3)':
+  '@socialproof/dapp-kit-react@0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(@types/react@18.3.23)(react@18.2.0)(typescript@5.8.3)':
     dependencies:
       '@lit/react': 1.0.8(@types/react@18.3.23)
       '@nanostores/react': 1.1.0(nanostores@1.3.0)(react@18.2.0)
-      '@socialproof/dapp-kit-core': 0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(typescript@5.8.3)
+      '@socialproof/dapp-kit-core': 0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(typescript@5.8.3)
       '@types/react': 18.3.23
       nanostores: 1.3.0
       react: 18.2.0
@@ -6023,20 +6067,21 @@ snapshots:
       - '@socialproof/myso'
       - typescript
 
-  '@socialproof/myso@0.0.4(typescript@5.8.3)':
+  '@socialproof/myso@0.1.1(typescript@5.8.3)':
     dependencies:
       '@graphql-typed-document-node/core': 3.2.0(graphql@16.14.0)
-      '@noble/curves': 2.2.0
+      '@noble/curves': 2.5.0
       '@noble/hashes': 2.2.0
+      '@noble/post-quantum': 0.7.1
       '@protobuf-ts/grpcweb-transport': 2.11.1
       '@protobuf-ts/runtime': 2.11.1
       '@protobuf-ts/runtime-rpc': 2.11.1
       '@scure/base': 2.2.0
-      '@scure/bip32': 2.2.0
-      '@scure/bip39': 2.2.0
+      '@scure/bip32': 2.4.0
+      '@scure/bip39': 2.4.0
       '@socialproof/bcs': 0.0.2
       '@socialproof/utils': 0.0.2
-      gql.tada: 1.9.2(graphql@16.14.0)(typescript@5.8.3)
+      gql.tada: 1.11.6(graphql@16.14.0)(typescript@5.8.3)
       graphql: 16.14.0
       poseidon-lite: 0.2.1
       valibot: 1.4.0(typescript@5.8.3)
@@ -6049,21 +6094,21 @@ snapshots:
     dependencies:
       '@socialproof/utils': 0.0.2
 
-  '@socialproof/orderbook@file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.0.4(typescript@5.8.3))':
+  '@socialproof/orderbook@file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.1.1(typescript@5.8.3))':
     dependencies:
       '@noble/hashes': 2.2.0
       '@socialproof/bcs': 0.0.2
-      '@socialproof/myso': 0.0.4(typescript@5.8.3)
+      '@socialproof/myso': 0.1.1(typescript@5.8.3)
       axios: 1.16.0
       axios-retry: 4.5.0(axios@1.16.0)
     transitivePeerDependencies:
       - debug
 
-  '@socialproof/slush-wallet@0.0.4(@socialproof/myso@0.0.4(typescript@5.8.3))(typescript@5.8.3)':
+  '@socialproof/slush-wallet@0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(typescript@5.8.3)':
     dependencies:
-      '@socialproof/myso': 0.0.4(typescript@5.8.3)
+      '@socialproof/myso': 0.1.1(typescript@5.8.3)
       '@socialproof/utils': 0.0.2
-      '@socialproof/wallet-standard': 0.0.2(@socialproof/myso@0.0.4(typescript@5.8.3))
+      '@socialproof/wallet-standard': 0.0.2(@socialproof/myso@0.1.1(typescript@5.8.3))
       '@socialproof/window-wallet-core': 0.0.2(typescript@5.8.3)
       valibot: 1.4.0(typescript@5.8.3)
     transitivePeerDependencies:
@@ -6073,9 +6118,9 @@ snapshots:
     dependencies:
       '@scure/base': 2.2.0
 
-  '@socialproof/wallet-standard@0.0.2(@socialproof/myso@0.0.4(typescript@5.8.3))':
+  '@socialproof/wallet-standard@0.0.2(@socialproof/myso@0.1.1(typescript@5.8.3))':
     dependencies:
-      '@socialproof/myso': 0.0.4(typescript@5.8.3)
+      '@socialproof/myso': 0.1.1(typescript@5.8.3)
       '@wallet-standard/core': 1.1.1
 
   '@socialproof/window-wallet-core@0.0.2(typescript@5.8.3)':
@@ -7406,12 +7451,12 @@ snapshots:
 
   gopd@1.2.0: {}
 
-  gql.tada@1.9.2(graphql@16.14.0)(typescript@5.8.3):
+  gql.tada@1.11.6(graphql@16.14.0)(typescript@5.8.3):
     dependencies:
-      '@0no-co/graphql.web': 1.2.0(graphql@16.14.0)
-      '@0no-co/graphqlsp': 1.15.4(graphql@16.14.0)(typescript@5.8.3)
-      '@gql.tada/cli-utils': 1.7.3(@0no-co/graphqlsp@1.15.4(graphql@16.14.0)(typescript@5.8.3))(graphql@16.14.0)(typescript@5.8.3)
-      '@gql.tada/internal': 1.0.9(graphql@16.14.0)(typescript@5.8.3)
+      '@0no-co/graphql.web': 1.3.4(graphql@16.14.0)
+      '@0no-co/graphqlsp': 1.19.0(graphql@16.14.0)(typescript@5.8.3)
+      '@gql.tada/cli-utils': 1.9.6(@0no-co/graphqlsp@1.19.0(graphql@16.14.0)(typescript@5.8.3))(graphql@16.14.0)(typescript@5.8.3)
+      '@gql.tada/internal': 1.3.0(graphql@16.14.0)(typescript@5.8.3)
       typescript: 5.8.3
     transitivePeerDependencies:
       - '@gql.tada/svelte-support'
@@ -7674,6 +7719,8 @@ snapshots:
       minimist: 1.2.8
 
   json5@2.2.3: {}
+
+  jsonc-parser@3.3.1: {}
 
   jsx-ast-utils@3.3.5:
     dependencies:

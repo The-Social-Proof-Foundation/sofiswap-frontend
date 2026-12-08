@@ -5,7 +5,7 @@ import { getOrderbookDepthClient } from '@/lib/orderbook/orderbook-read-client';
 export type PoolOnchainMeta = {
   tradeParams: { takerFee: number; makerFee: number; makerRebateShare: number };
   bookParams: { tickSize: number; lotSize: number; minSize: number };
-  vaultBalances: { base: number; quote: number; myusd: number };
+  vaultBalances: { base: number; quote: number; myso: number };
 };
 
 export async function fetchPoolOnchainMeta(input: {
