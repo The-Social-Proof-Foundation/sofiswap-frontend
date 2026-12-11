@@ -132,11 +132,11 @@ importers:
         specifier: 0.1.1
         version: 0.1.1(typescript@5.8.3)
       '@socialproof/mysocial-auth':
-        specifier: ^0.12.0
-        version: 0.12.0
+        specifier: ^0.12.5
+        version: 0.12.5
       '@socialproof/orderbook':
-        specifier: file:../myso-ts-sdks/packages/orderbook
-        version: file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.1.1(typescript@5.8.3))
+        specifier: 1.0.0
+        version: 1.0.0(@socialproof/myso@0.1.1(typescript@5.8.3))
       '@splinetool/runtime':
         specifier: ^1.12.92
         version: 1.12.92
@@ -2024,11 +2024,11 @@ packages:
     resolution: {integrity: sha512-M4+46xaBBUTQRXq9isxOAkE4Li9iG6QQ3OTcsXbHFapsfBUEsRgmHuEeA9ZuOp2DRI5KkesLeI7LjR40TntmXw==}
     engines: {node: '>=22'}
 
-  '@socialproof/mysocial-auth@0.12.0':
-    resolution: {integrity: sha512-QdiSbcHZNBSOu14JIUySLO+kdAZ/Xr2B94Bz4Hgkk5WApShADvo1EMCcNmpx3hSom42+J6K0zO9ZKgi9LDSvDA==}
+  '@socialproof/mysocial-auth@0.12.5':
+    resolution: {integrity: sha512-AiSWWQmts6e9prfjoHx/JvXxzjV6GCm/DX9sgm/M0J+Z/sNRKSZ8L/fhvStVSWLE6xpbWZwmG+u5GOLJO9llPg==}
 
-  '@socialproof/orderbook@file:../myso-ts-sdks/packages/orderbook':
-    resolution: {directory: ../myso-ts-sdks/packages/orderbook, type: directory}
+  '@socialproof/orderbook@1.0.0':
+    resolution: {integrity: sha512-YIbZDND8mEv+TC2JlhQoe334AB8l9E1W1pALS8C/554tuRa4ONd7g1Q5V5i+JhJ1c3PUVoItXFVWlrAljw1jFQ==}
     engines: {node: '>=22'}
     peerDependencies:
       '@socialproof/myso': 0.1.1
@@ -2434,6 +2434,7 @@ packages:
 
   axios-retry@4.5.0:
     resolution: {integrity: sha512-aR99oXhpEDGo0UuAlYcn2iGRds30k366Zfa05XWScR9QaQD4JYiP3/1Qt1u7YlefUOK+cn0CcwoL1oefavQUlQ==}
+    deprecated: axios-retry is no longer maintained. See https://github.com/softonic/axios-retry for alternatives.
     peerDependencies:
       axios: 0.x || 1.x
 
@@ -6034,7 +6035,7 @@ snapshots:
 
   '@socialproof/bcs@0.0.2':
     dependencies:
-      '@scure/base': 2.2.0
+      '@scure/base': 2.4.0
       '@socialproof/utils': 0.0.2
 
   '@socialproof/dapp-kit-core@0.0.4(@socialproof/myso@0.1.1(typescript@5.8.3))(typescript@5.8.3)':
@@ -6090,13 +6091,13 @@ snapshots:
       - '@gql.tada/vue-support'
       - typescript
 
-  '@socialproof/mysocial-auth@0.12.0':
+  '@socialproof/mysocial-auth@0.12.5':
     dependencies:
       '@socialproof/utils': 0.0.2
 
-  '@socialproof/orderbook@file:../myso-ts-sdks/packages/orderbook(@socialproof/myso@0.1.1(typescript@5.8.3))':
+  '@socialproof/orderbook@1.0.0(@socialproof/myso@0.1.1(typescript@5.8.3))':
     dependencies:
-      '@noble/hashes': 2.2.0
+      '@noble/hashes': 2.5.0
       '@socialproof/bcs': 0.0.2
       '@socialproof/myso': 0.1.1(typescript@5.8.3)
       axios: 1.16.0
@@ -6116,7 +6117,7 @@ snapshots:
 
   '@socialproof/utils@0.0.2':
     dependencies:
-      '@scure/base': 2.2.0
+      '@scure/base': 2.4.0
 
   '@socialproof/wallet-standard@0.0.2(@socialproof/myso@0.1.1(typescript@5.8.3))':
     dependencies:
