@@ -8,14 +8,13 @@ import Link from "next/link"
 
 export function Footer() {
   const [mounted, setMounted] = useState(false)
-  const { theme } = useTheme()
+  const { resolvedTheme: theme } = useTheme()
   
   useEffect(() => {
     setMounted(true)
   }, [])
   
   const logoSrc = theme !== 'dark' ? '/logo_dark.svg' : '/logo_light.svg'
-  const mysoLogoSrc = theme !== 'dark' ? '/MySo-logo-black-m.png' : '/MySo-logo-green-m.png'
 
   return (
     <footer className="bg-card border-t border-border">
@@ -42,7 +41,7 @@ export function Footer() {
               </span>
             </Link>
             <p className="text-sm font-satoshi text-[hsl(var(--secondary-foreground))] max-w-[380px] text-center lg:text-left">
-              We&apos;re creating the leading SocialFi + DataFi decentralized exchange for Social Proof Tokens & MyData.
+              Spot and social markets on MySocial.
             </p>
           </div>
 
@@ -58,18 +57,7 @@ export function Footer() {
                    rel="noopener noreferrer"
                  >
                    <span className="h-[18px] w-[18px] flex-shrink-0 flex items-center justify-center">
-                     {mounted ? (
-                       <Image
-                         src={mysoLogoSrc}
-                         alt=""
-                         width={18}
-                         height={18}
-                         className="h-[18px] w-[18px] object-contain"
-                         aria-hidden
-                       />
-                     ) : (
-                       <span className="block h-[18px] w-[18px]" aria-hidden />
-                     )}
+                     <Image src="/MySo-logo-black-m.png" alt="" width={18} height={18} className="size-[18px] object-contain dark:invert" />
                    </span>
                    <span className="flex items-end gap-2">
                      MySocial

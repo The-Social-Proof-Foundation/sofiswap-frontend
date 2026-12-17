@@ -1,47 +1,91 @@
-import Image from 'next/image';
+const grooves = Array.from({ length: 100 }, (_, i) => {
+  const y = 159 * Math.sin((i / 99 - 0.5) * Math.PI);
+  return `M${Math.sqrt(160 ** 2 - y ** 2).toFixed(2)} ${y.toFixed(2)}h36`;
+}).join('');
 
-export function BrandMark({ className = 'size-10' }: { className?: string }) {
+function Coin({ symbol, transform }: { symbol: 'swap' | 'btc' | 'eth'; transform: string }) {
+  const mint = symbol === 'swap';
   return (
-    <span className={`relative block shrink-0 ${className}`}>
-      <Image src="/logo_dark.svg" alt="" fill className="object-contain dark:hidden" aria-hidden />
-      <Image src="/logo_light.svg" alt="" fill className="hidden object-contain dark:block" aria-hidden />
-    </span>
+    <g transform={transform}>
+      <path d="M0 -160H36A160 160 0 0 1 36 160H0Z" fill="url(#edge)" />
+      <path d={grooves} stroke="#03170d" strokeWidth="2.2" opacity=".75" />
+      <circle r="160" fill="url(#rim)" stroke="white" strokeWidth="1.5" />
+      <circle r="153" fill={mint ? 'url(#mint)' : 'url(#silver)'} stroke="#263d30" strokeWidth="2" />
+      <circle r="141" fill="none" stroke="#193523" opacity=".4" />
+      <circle r="139" fill="none" stroke="white" opacity=".65" />
+      <g transform="rotate(-12)" fill="#101b16">
+        {mint ? (
+          <g transform="scale(.215) translate(-573 -573)" clipPath="url(#disc)">
+            <path d="M657 1051V884H-474V656H657V489L1012 770Z M489 94V261H1620V489H489V656L134 375Z" />
+          </g>
+        ) : symbol === 'btc' ? (
+          <path
+            fillRule="evenodd"
+            d="M-69 -76H-31V-105H-13V-76H4V-105H22V-75C73 -70 77 -25 49 -7C89 7 79 70 22 75V105H4V76H-13V105H-31V76H-69V53H-50V-53H-69ZM-17 -52V-13H6C44 -13 44 -52 6 -52ZM-17 10V52H9C54 52 54 10 9 10Z"
+          />
+        ) : (
+          <>
+            <path d="M0 -112L-70 3L0 43L70 3ZM-70 16L0 114L70 16L0 57Z" />
+            <path d="M0 -112V43L70 3ZM0 57V114L70 16Z" fill="#536159" />
+          </>
+        )}
+      </g>
+    </g>
   );
 }
 
-const artifactPaths = [
-  'M12 4c8 6 14 16 10 28-3 9-12 12-18 7-7-6-6-18 2-26 2-2 4-6 6-9z',
-  'M16 3c9 4 14 14 11 24-2 8-10 13-18 10C2 34-1 22 5 12 8 7 12 5 16 3z',
-  'M8 6c11-2 22 6 20 16-2 9-12 14-21 9C-2 25-1 12 8 6z',
-  'M18 2c7 8 9 20 3 28-5 7-16 7-21 0C-5 22 3 8 12 3c2-1 4-1 6-1z',
-  'M6 10c10-8 24-4 26 8 2 10-8 18-18 16C4 32-2 20 6 10z',
-  'M14 4c10 3 16 14 12 24-3 8-13 11-20 6C-1 28 0 14 8 7c2-2 4-3 6-3z',
-  'M10 5c8-3 20 2 22 13 1 9-8 17-17 15C5 31-1 20 4 11c2-3 4-5 6-6z',
-] as const;
-
-export const brandArtifacts = [
-  { path: artifactPaths[0], className: 'right-[42%] top-[12%] w-16 text-primary/15' },
-  { path: artifactPaths[1], className: 'right-[6%] top-[10%] w-20 text-primary/20 xl:right-[8%]' },
-  { path: artifactPaths[2], className: 'right-[18%] top-[38%] w-14 text-primary/10' },
-  { path: artifactPaths[3], className: 'right-[3%] top-[52%] w-16 text-primary/15 xl:right-[5%]' },
-  { path: artifactPaths[4], className: 'right-[28%] bottom-[18%] w-20 text-primary/12' },
-  { path: artifactPaths[5], className: 'right-[8%] bottom-[10%] w-24 text-primary/15 xl:right-[10%]' },
-  { path: artifactPaths[6], className: 'right-[36%] top-[6%] w-12 text-primary/10' },
-] as const;
-
-export function BrandArtifact({
-  path,
-  className,
-}: (typeof brandArtifacts)[number]) {
+export function BrandOrbit() {
   return (
-    <div
-      data-brand-artifact
-      className={`pointer-events-none absolute hidden select-none will-change-transform lg:block ${className}`}
-      aria-hidden
-    >
-      <svg viewBox="0 0 36 40" className="h-auto w-full fill-current" role="presentation">
-        <path d={path} />
-      </svg>
-    </div>
+    <svg viewBox="0 0 640 540" className="orbit w-full overflow-visible" aria-hidden>
+      <defs>
+        <clipPath id="disc">
+          <circle cx="573" cy="573" r="573" />
+        </clipPath>
+        <linearGradient id="mint" x2=".75" y2="1">
+          <stop stopColor="#effff0" />
+          <stop offset=".42" stopColor="#a2faa8" />
+          <stop offset=".76" stopColor="#60c67a" />
+          <stop offset="1" stopColor="#afffbc" />
+        </linearGradient>
+        <linearGradient id="silver" x2=".8" y2="1">
+          <stop stopColor="white" />
+          <stop offset=".65" stopColor="#9caaa4" />
+          <stop offset="1" stopColor="#eaf5eb" />
+        </linearGradient>
+        <linearGradient id="rim" x2=".9" y2=".6">
+          <stop stopColor="white" />
+          <stop offset=".45" stopColor="#638170" />
+          <stop offset=".7" stopColor="white" />
+          <stop offset="1" stopColor="#62846c" />
+        </linearGradient>
+        <linearGradient id="edge" x2="0" y2="1">
+          <stop stopColor="#16251d" />
+          <stop offset=".26" stopColor="#74977b" />
+          <stop offset=".42" stopColor="#edfff0" />
+          <stop offset=".6" stopColor="#71997e" />
+          <stop offset=".78" stopColor="#203027" />
+          <stop offset="1" stopColor="#bbdfc1" />
+        </linearGradient>
+        <path id="spark" d="M0 -23Q2 -2 19 0Q2 2 0 23Q-2 2 -19 0Q-2 -2 0 -23" />
+      </defs>
+      <g transform="translate(326 270) rotate(-25)" fill="none" stroke="currentColor" strokeOpacity=".28">
+        <ellipse rx="349" ry="150" />
+        <ellipse rx="294" ry="205" strokeDasharray="3 7" />
+        <ellipse rx="382" ry="104" strokeOpacity=".14" />
+      </g>
+      <g fill="currentColor">
+        <use href="#spark" x="171" y="90" />
+        <use href="#spark" x="507" y="401" />
+        <circle cx="83" cy="282" r="4" />
+        <circle cx="424" cy="63" r="3" />
+        <circle cx="582" cy="290" r="5" />
+        <circle cx="297" cy="486" r="3" />
+      </g>
+      <g className="coin">
+        <Coin symbol="swap" transform="translate(304 263) rotate(26) scale(.94 1.13)" />
+      </g>
+      <Coin symbol="btc" transform="translate(535 111) rotate(-24) scale(.33 .38)" />
+      <Coin symbol="eth" transform="translate(103 414) rotate(30) scale(.27 .32)" />
+    </svg>
   );
 }

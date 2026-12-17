@@ -1,90 +1,54 @@
+import { MarketLatency } from './market-latency';
 import Link from 'next/link';
-import { ArrowRight } from 'lucide-react';
+import { ArrowUpRight, ChartCandlestick, Users } from 'lucide-react';
+
+const markets = [
+  {
+    name: 'Native spot order book',
+    icon: ChartCandlestick,
+    href: '/trade',
+    copy: 'Trade Bitcoin and Ether. Take the best price or set a limit.',
+  },
+  {
+    name: 'Social Proof Tokens',
+    icon: Users,
+    href: '/trade/spt',
+    id: 'social-proof',
+    copy: 'Back creators and posts. Trade on a bonding curve.',
+  },
+];
 
 export function LandingMarkets() {
   return (
     <section
       id="markets"
-      data-motion-section
-      className="scroll-mt-16 border-b border-border px-5 py-16 sm:px-8 sm:py-20"
+      aria-label="Markets"
+      className="mx-auto grid max-w-[82rem] scroll-mt-16 gap-5 px-5 py-9 sm:px-8 md:grid-cols-2 lg:py-12"
     >
-      <div className="mx-auto max-w-[90rem]">
-        <div data-motion-reveal className="max-w-xl">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            Markets
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
-            Spot books and Social Proof Tokens.
-          </h2>
-        </div>
-
-        <div className="mt-12 grid gap-12 lg:grid-cols-2 lg:gap-16">
-          <article data-motion-reveal>
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">Native spot order books</h3>
-            <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-              Deposit to a balance manager, place market or limit orders, cancel open orders,
-              and withdraw from the same workspace.
-            </p>
-            <dl className="mt-6 grid max-w-md grid-cols-2 gap-x-8 gap-y-4 border-t border-border pt-6 text-sm">
-              <div>
-                <dt className="text-muted-foreground">Orders</dt>
-                <dd className="mt-1 font-medium text-foreground">Market and limit</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Custody</dt>
-                <dd className="mt-1 font-medium text-foreground">Wallet-signed</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Discovery</dt>
-                <dd className="mt-1 font-medium text-foreground">Automatic pools</dd>
-              </div>
-              <div>
-                <dt className="text-muted-foreground">Quote pairs</dt>
-                <dd className="mt-1 font-medium text-foreground">MYSO, MYUSD</dd>
-              </div>
-            </dl>
-            <Link
-              href="/trade"
-              className="mt-6 inline-flex items-center text-sm font-medium text-foreground hover:underline"
+      {markets.map(({ name, icon: Icon, href, id, copy }) => (
+        <article
+          key={href}
+          id={id}
+          className="group scroll-mt-24 rounded-3xl border border-foreground/10 bg-foreground/[.035] p-4 transition-colors hover:border-primary/60 sm:p-5"
+        >
+          <Link href={href} className="flex items-center gap-4 hover:text-primary">
+            <Icon className="size-7 shrink-0 text-primary" />
+            <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{name}</h2>
+            <ArrowUpRight className="ml-auto shrink-0 transition-transform group-hover:-translate-y-1 group-hover:translate-x-1" />
+          </Link>
+          <p className="mt-2 max-w-lg text-sm leading-5 text-muted-foreground">{copy}</p>
+          {id ? (
+            <a
+              className="mt-3 block border-t border-foreground/10 pt-3 text-sm font-bold text-primary hover:underline"
+              href="#how-it-works"
             >
-              Open the exchange <ArrowRight className="ml-1.5 size-3.5" />
-            </Link>
-          </article>
-
-          <article
-            id="social-proof"
-            data-motion-reveal
-            className="scroll-mt-16 border-t border-border pt-10 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-0"
-          >
-            <h3 className="text-xl font-semibold tracking-tight text-foreground">Social Proof Tokens</h3>
-            <p className="mt-3 max-w-lg text-sm leading-6 text-muted-foreground">
-              Profile and post tokens start as reservations. Supporters commit MySo toward a
-              published threshold, and can withdraw before launch. After launch, the token
-              trades on its curve.
-            </p>
-            <dl className="mt-6 space-y-0 border-t border-border text-sm">
-              <div className="flex items-baseline justify-between gap-4 border-b border-border py-3">
-                <dt className="font-medium text-foreground">Profile</dt>
-                <dd className="text-muted-foreground">One token for a profile</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 border-b border-border py-3">
-                <dt className="font-medium text-foreground">Post</dt>
-                <dd className="text-muted-foreground">One token for a post</dd>
-              </div>
-              <div className="flex items-baseline justify-between gap-4 py-3">
-                <dt className="font-medium text-foreground">Reservation</dt>
-                <dd className="text-muted-foreground">Withdrawable until launch</dd>
-              </div>
-            </dl>
-            <Link
-              href="/trade/spt"
-              className="mt-6 inline-flex items-center text-sm font-medium text-foreground hover:underline"
-            >
-              Browse Social Proof Tokens <ArrowRight className="ml-1.5 size-3.5" />
-            </Link>
-          </article>
-        </div>
-      </div>
+              Explore pricing ↓
+            </a>
+          ) : (
+            <MarketLatency />
+          )}
+        </article>
+      ))}
     </section>
   );
 }
