@@ -16,7 +16,10 @@ export type OrderBookSnapshot = {
 };
 
 export type TradePrint = {
+  eventId?: string;
   price: number;
   size: number;
-  side: 'buy' | 'sell';
+  side: 'buy' | 'sell' | null;
+  timestampMs: number | null;
+  quoteVolume: number;
 };

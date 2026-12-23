@@ -238,7 +238,10 @@ const Tabs = React.forwardRef<HTMLDivElement, UnderlineTabsProps>(
       <div ref={ref} className={cn('w-full min-w-0', className)}>
         <div ref={shellRef} className="relative w-full min-w-0">
           <div
-            className="pointer-events-none absolute z-0 flex h-[30px] items-center rounded-md bg-[#0e0f1114] transition-all duration-300 ease-out dark:bg-[#ffffff1a]"
+            className={cn(
+              'pointer-events-none absolute z-0 bg-[#0e0f1114] transition-all duration-300 ease-out dark:bg-[#ffffff1a]',
+              tabStripInsetClassName ? 'inset-y-0' : 'h-[30px] rounded-md'
+            )}
             style={{
               ...hoverStyle,
               opacity: hoveredIndex !== null ? 1 : 0,
@@ -247,7 +250,7 @@ const Tabs = React.forwardRef<HTMLDivElement, UnderlineTabsProps>(
           />
 
           <div
-            className="pointer-events-none absolute bottom-[-2px] left-0 z-[1] h-[2px] bg-[#0e0f11] transition-all duration-300 ease-out dark:bg-white"
+            className="pointer-events-none absolute bottom-0 left-0 z-[1] h-[2px] bg-[#0e0f11] transition-all duration-300 ease-out dark:bg-white"
             style={activeStyle}
             aria-hidden
           />

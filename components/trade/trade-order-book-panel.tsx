@@ -4,10 +4,11 @@ import {
   TradePanelCenteredState,
   TradePanelCenteredStateFrame,
 } from '@/components/trade/trade-panel-centered-state';
-import { tradeDownTextClass, tradeUpTextClass } from '@/lib/trade-shell-styles';
+import { tradeColumnHeaderClass, tradeDownTextClass, tradeUpTextClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
 import {
   createOrderPriceFormat,
+  isUsdQuoteSymbol,
   formatChangePercent,
   formatOrderBookAmount,
   formatUsdQuotePrice,
@@ -22,7 +23,7 @@ import {
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const rowClass =
-  'relative grid grid-cols-[1fr_minmax(0,1.1fr)_minmax(0,1.15fr)] gap-x-2 px-2 py-[3px] text-[11px] leading-tight font-mono tabular-nums';
+  'relative grid grid-cols-[1fr_minmax(0,1fr)_minmax(0,1fr)] items-center gap-x-1.5 px-2.5 h-[22px] shrink-0 text-xs leading-4 font-sans tabular-nums';
 
 /** Log scale with a short floor so the best level still shows a bar next to the spread. */
 function depthPercent(value: number, min: number, max: number): number {
@@ -51,8 +52,8 @@ function DepthBar({
     <span
       aria-hidden
       className={cn(
-        'pointer-events-none absolute inset-y-[1px] right-0 rounded-sm transition-[width] duration-500 ease-out motion-reduce:transition-none',
-        side === 'ask' ? 'bg-[#f07167]/30' : 'bg-[#9AE19D]/25'
+        'pointer-events-none absolute inset-y-0 right-0 transition-[width] duration-500 ease-out motion-reduce:transition-none',
+        side === 'ask' ? 'bg-[#f07167]/[.14]' : 'bg-[#3d6b48]/10 dark:bg-[#9AE19D]/[.12]'
       )}
       style={{ width: `${width}%` }}
     />
@@ -73,7 +74,7 @@ type ScrubState = {
   visible: boolean;
 };
 
-const SCRUB_PANEL_HEIGHT = 92;
+const SCRUB_PANEL_HEIGHT = 112;
 const SCRUB_PANEL_WIDTH = 196;
 
 function withRunningSize(rows: Omit<BookRow, 'cumulativeSize'>[]): BookRow[] {
@@ -108,7 +109,7 @@ function ScrubPanel({
   const average = row.cumulativeSize > 0 ? row.total / row.cumulativeSize : null;
   const fromMid =
     mid != null && mid > 0 && Number.isFinite(row.price) ? (row.price - mid) / mid : null;
-  const tone = side === 'ask' ? 'text-[#f07167]' : tradeUpTextClass;
+  const tone = side === 'ask' ? tradeDownTextClass : tradeUpTextClass;
   const rows: { label: string; value: string }[] = [
     { label: 'Avg price', value: average != null ? priceFormat.format(average) : '—' },
     { label: `Size (${baseSymbol})`, value: formatOrderBookAmount(row.cumulativeSize) },
@@ -122,24 +123,24 @@ function ScrubPanel({
     <div
       role="note"
       aria-label={`${side === 'ask' ? 'Ask' : 'Bid'} depth through ${levels} ${levels === 1 ? 'level' : 'levels'}`}
-      className="pointer-events-none fixed z-30 w-[12.25rem] rounded-md border border-trade-shell bg-[#1a1d1c]/95 px-2 py-1.5 shadow-lg backdrop-blur-sm"
+      className="pointer-events-none fixed z-30 w-[12.25rem] rounded-md border border-trade-shell bg-popover px-2 py-1.5 shadow-lg backdrop-blur-sm"
       style={{ left, top }}
     >
-      <div className="flex items-baseline justify-between gap-2 font-sans text-[10px] font-semibold">
+      <div className="flex items-baseline justify-between gap-2 font-sans text-[11px] font-semibold">
         <span className={tone}>{side === 'ask' ? 'Asks' : 'Bids'}</span>
-        <span className="font-mono font-medium tabular-nums text-muted-foreground">
+        <span className="font-sans font-medium tabular-nums text-muted-foreground">
           {levels} {levels === 1 ? 'level' : 'levels'}
           {fromMid != null ? ` ${formatChangePercent(fromMid)}` : ''}
         </span>
       </div>
-      <p className="mt-0.5 font-mono text-[10px] tabular-nums text-muted-foreground">
+      <p className="mt-0.5 font-sans text-[11px] tabular-nums text-muted-foreground">
         Through {priceFormat.format(row.price)}
       </p>
       <dl className="mt-1 space-y-0.5">
         {rows.map((item) => (
-          <div key={item.label} className="flex items-baseline justify-between gap-2 text-[10px]">
+          <div key={item.label} className="flex items-baseline justify-between gap-2 text-[11px]">
             <dt className="font-sans text-muted-foreground">{item.label}</dt>
-            <dd className="truncate font-mono tabular-nums text-[#1c2820] dark:text-[#e8ece9]">{item.value}</dd>
+            <dd className="truncate font-sans tabular-nums text-[#1c2820] dark:text-[#e8ece9]">{item.value}</dd>
           </div>
         ))}
       </dl>
@@ -226,10 +227,11 @@ export function TradeOrderBookPanel({
       spreadFraction: orderBookSpreadFraction(bestBid, bestAsk, derivedMid),
       /** Dollar value of the mid, for a one-sided book (e.g. bids only) where no spread exists. */
       usdMidLabel: formatUsdQuotePrice(derivedMid ?? 0, quoteSymbol),
-      /** Enough precision that a fine-tick book does not round two levels into the same price. */
-      priceDecimals: orderBookPriceDecimals(
-        asksSlice.map((level) => level.price).concat(bidsSlice.map((level) => level.price))
-      ),
+      priceDecimals: isUsdQuoteSymbol(quoteSymbol) && (derivedMid ?? 0) >= 1
+        ? 2
+        : orderBookPriceDecimals(
+            asksSlice.map((level) => level.price).concat(bidsSlice.map((level) => level.price))
+          ),
     };
   }, [snapshot, maxLevelsPerSide, quoteSymbol]);
 
@@ -288,7 +290,7 @@ export function TradeOrderBookPanel({
     };
     host.addEventListener('scroll', onScroll, true);
     return () => host.removeEventListener('scroll', onScroll, true);
-  }, [scrub?.side, scrub?.index]);
+  }, [scrub]);
 
   const clearScrub = () => {
     scrubRowRef.current = null;
@@ -326,21 +328,21 @@ export function TradeOrderBookPanel({
       aria-busy={busy}
       aria-label="Order book"
     >
-      <div className={cn(rowClass, 'shrink-0 text-muted-foreground')} role="row">
-        <span role="columnheader" className="text-left font-sans text-[10px] font-medium">
+      <div className={cn(rowClass, tradeColumnHeaderClass, 'h-8')} role="row">
+        <span role="columnheader" className="text-left font-sans text-[11px] font-medium">
           Price
         </span>
-        <span role="columnheader" className="text-right font-sans text-[10px] font-medium">
+        <span role="columnheader" className="text-right font-sans text-[11px] font-medium">
           Size ({baseSymbol})
         </span>
-        <span role="columnheader" className="text-right font-sans text-[10px] font-medium">
+        <span role="columnheader" className="text-right font-sans text-[11px] font-medium">
           Total ({quoteSymbol})
         </span>
       </div>
       {error ? (
         <p
           role="status"
-          className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-2 py-1 text-[10px] leading-snug text-destructive"
+          className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-2 py-1 text-[11px] leading-snug text-destructive"
         >
           {error} Showing the last update.
         </p>
@@ -377,10 +379,10 @@ export function TradeOrderBookPanel({
               <span className="relative text-left text-[#DC2626] dark:text-[#f07167]">
                 {priceFormat.format(row.price)}
               </span>
-              <span className="relative truncate text-right text-[#9f2c2c] dark:text-[#f3b2ad]">
+              <span className="relative truncate text-right text-foreground">
                 {formatOrderBookAmount(row.size)}
               </span>
-              <span className="relative truncate text-right text-muted-foreground">
+              <span className="relative truncate text-right text-foreground/75">
                 {formatOrderBookAmount(row.total, 2, 2)}
               </span>
             </div>
@@ -428,10 +430,10 @@ export function TradeOrderBookPanel({
               <span className={cn('relative text-left', tradeUpTextClass)}>
                 {priceFormat.format(row.price)}
               </span>
-              <span className="relative truncate text-right text-[#2f5a3a] dark:text-[#cfe8d1]">
+              <span className="relative truncate text-right text-foreground">
                 {formatOrderBookAmount(row.size)}
               </span>
-              <span className="relative truncate text-right text-muted-foreground">
+              <span className="relative truncate text-right text-foreground/75">
                 {formatOrderBookAmount(row.total, 2, 2)}
               </span>
             </div>

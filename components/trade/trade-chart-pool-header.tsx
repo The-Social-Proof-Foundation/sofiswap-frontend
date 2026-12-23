@@ -1,7 +1,9 @@
 'use client';
 
+import { withCurrency } from '@/lib/trade/orderbook-format';
+
 import { ChevronDown } from 'lucide-react';
-import Image from 'next/image';
+import { PairLabel, TokenMark } from './token-mark';
 import { useMemo, type KeyboardEvent, type ReactNode } from 'react';
 
 import { usePoolOnchainMeta } from '@/hooks/usePoolOnchainMeta';
@@ -15,34 +17,6 @@ import {
 } from '@/lib/trade/trade-pool-catalog';
 import { tradeDownTextClass, tradeUpTextClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
-
-function OverlappingPairArt({
-  quoteSymbol,
-  className,
-}: {
-  quoteSymbol: string;
-  className?: string;
-}) {
-  return (
-    <div className={cn('flex shrink-0 items-center -space-x-1.5', className)} aria-hidden>
-      <div className="relative z-[2] h-7 w-7 overflow-hidden rounded-full ring-2 ring-background">
-        <Image
-          src="/MySo-icon-green.png"
-          alt=""
-          width={28}
-          height={28}
-          className="h-full w-full rounded-full object-cover"
-        />
-      </div>
-      <div
-        className="relative z-[1] flex h-7 w-7 items-center justify-center rounded-full bg-[#3d6b48] text-[9px] font-bold uppercase tracking-tight text-white ring-2 ring-background dark:bg-[#2f4a38]"
-        title={quoteSymbol}
-      >
-        {quoteSymbol.slice(0, 1)}
-      </div>
-    </div>
-  );
-}
 
 function poolHeaderOpenSpotlightKeyDown(
   e: KeyboardEvent<HTMLDivElement>,
@@ -79,8 +53,8 @@ function MarketStat({
 }) {
   return (
     <div className="min-w-0">
-      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-0.5 truncate text-[13px] font-medium tabular-nums leading-none text-foreground">
+      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-1 truncate text-[13px] font-medium tabular-nums leading-none text-foreground">
         {children}
       </div>
     </div>
@@ -94,7 +68,6 @@ export function TradeChartPoolHeader({
   lastPrice,
   changePercent,
   quoteVolume,
-  marketPrice,
   bestBid,
   bestAsk,
 }: {
@@ -105,7 +78,6 @@ export function TradeChartPoolHeader({
   /** 24h change already expressed in percent points (5.37 means +5.37%). */
   changePercent?: number | null;
   quoteVolume?: number | null;
-  marketPrice?: number | null;
   bestBid?: number | null;
   bestAsk?: number | null;
 }) {
@@ -126,7 +98,7 @@ export function TradeChartPoolHeader({
     };
   }, [currentNetwork, poolName]);
 
-  const priceLabel = lastPrice != null && lastPrice > 0 ? formatTickerPrice(lastPrice) : '—';
+  const priceLabel = lastPrice != null && lastPrice > 0 ? formatTickerPrice(lastPrice, true) : '—';
   const pct = changePercent != null && Number.isFinite(changePercent) ? changePercent : null;
   const dollarChange =
     pct != null && lastPrice != null && lastPrice > 0 && pct !== -100
@@ -137,7 +109,7 @@ export function TradeChartPoolHeader({
   return (
     <div
       className={cn(
-        'flex flex-wrap items-center gap-x-6 gap-y-2 border-b border-black/10 px-3 py-2 dark:border-white/5',
+        'flex min-h-[56px] items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 [&>*]:shrink-0',
         className
       )}
     >
@@ -156,26 +128,25 @@ export function TradeChartPoolHeader({
           onPoolPickerOpen ? `Open market search. Current market: ${pairLabel}.` : undefined
         }
         className={cn(
-          'flex min-w-0 items-center gap-2.5 rounded-md py-0.5 pr-1 text-left',
+          'flex min-w-0 items-center justify-center gap-2 self-stretch border-r border-trade-shell px-3 text-left transition-colors sm:px-4',
           onPoolPickerOpen && [
             'cursor-pointer',
-            'hover:bg-muted/40',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'hover:bg-foreground/[.07]',
+            'focus-visible:outline-none focus-visible:ring-inset focus-visible:ring-2 focus-visible:ring-ring',
           ]
         )}
       >
-        <OverlappingPairArt quoteSymbol={quote} className="pointer-events-none" />
-        <span className="truncate text-sm font-semibold tracking-tight text-foreground">
-          {pairLabel}
+        <TokenMark symbol={base.toUpperCase()} />
+        <span className="text-sm font-medium text-foreground dark:text-white">
+          <PairLabel base={base} quote={quote} />
         </span>
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
       </div>
 
-      <MarketStat label="Price">
-        <span className={cn(changeTone === 'up' && tradeUpTextClass, changeTone === 'down' && tradeDownTextClass)}>
-          {priceLabel}
-        </span>
-      </MarketStat>
+      <div className="text-[18px] font-medium leading-none tabular-nums text-foreground dark:text-white">
+        <span className="sr-only">Price </span>
+        {withCurrency(priceLabel, quote)}
+      </div>
 
       <MarketStat label="24H Change">
         {pct == null ? (
@@ -185,8 +156,8 @@ export function TradeChartPoolHeader({
             {dollarChange == null
               ? '—'
               : dollarChange === 0
-                ? '0.00'
-                : formatSignedPrice(dollarChange)}
+                ? withCurrency('0.00', quote)
+                : withCurrency(formatSignedPrice(dollarChange), quote)}
             <span className="ml-1.5">{`${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`}</span>
           </span>
         )}
@@ -194,26 +165,22 @@ export function TradeChartPoolHeader({
 
       <MarketStat label="24H Volume">
         {quoteVolume != null && Number.isFinite(quoteVolume) && quoteVolume > 0
-          ? formatCompactQuote(quoteVolume)
+          ? withCurrency(formatCompactQuote(quoteVolume), quote)
           : '—'}
-      </MarketStat>
-
-      <MarketStat label="Market Price">
-        {marketPrice != null && marketPrice > 0 ? formatTickerPrice(marketPrice) : priceLabel}
       </MarketStat>
 
       <MarketStat label="Bid / Ask">
         <span className={tradeUpTextClass}>
-          {bestBid != null && bestBid > 0 ? formatTickerPrice(bestBid) : '—'}
+          {bestBid != null && bestBid > 0 ? withCurrency(formatTickerPrice(bestBid), quote) : '—'}
         </span>
         <span className="mx-1 text-muted-foreground">/</span>
         <span className={tradeDownTextClass}>
-          {bestAsk != null && bestAsk > 0 ? formatTickerPrice(bestAsk) : '—'}
+          {bestAsk != null && bestAsk > 0 ? withCurrency(formatTickerPrice(bestAsk), quote) : '—'}
         </span>
       </MarketStat>
 
       {poolOnchainMeta.data && !poolOnchainMeta.error ? (
-        <p className="ml-auto hidden truncate text-[10px] tabular-nums text-muted-foreground xl:block">
+        <p className="ml-auto hidden truncate text-[11px] tabular-nums text-muted-foreground xl:block">
           Tick {poolOnchainMeta.data.bookParams.tickSize.toPrecision(4)} Min{' '}
           {poolOnchainMeta.data.bookParams.minSize.toPrecision(4)} Taker{' '}
           {(poolOnchainMeta.data.tradeParams.takerFee * 100).toFixed(3)}%

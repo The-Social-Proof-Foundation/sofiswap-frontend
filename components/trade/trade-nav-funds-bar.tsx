@@ -185,8 +185,8 @@ export function TradeNavFundsBar({ poolName }: { poolName?: string }) {
           align="end"
           sideOffset={8}
           className={cn(
-            'w-[min(calc(100vw-2rem),20rem)] rounded-xl border border-trade-shell bg-popover/90 p-0 shadow-lg backdrop-blur-xl',
-            'supports-[backdrop-filter]:bg-popover/78'
+            'trade-overlay w-[min(calc(100vw-2rem),20rem)] rounded-xl border border-trade-shell bg-popover p-0 shadow-xl',
+            'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto'
           )}
         >
           <div
@@ -275,8 +275,8 @@ export function TradeNavFundsBar({ poolName }: { poolName?: string }) {
           align="end"
           sideOffset={8}
           className={cn(
-            'w-[min(calc(100vw-2rem),20rem)] rounded-xl border border-trade-shell bg-popover/90 p-0 shadow-lg backdrop-blur-xl',
-            'supports-[backdrop-filter]:bg-popover/78'
+            'trade-overlay w-[min(calc(100vw-2rem),20rem)] rounded-xl border border-trade-shell bg-popover p-0 shadow-xl',
+            'max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto'
           )}
         >
           <div className="px-4 py-10 text-center text-sm text-muted-foreground">

@@ -1,5 +1,13 @@
 'use client';
 
+import { ChartCandlestick, ChartLine } from 'lucide-react';
+import { usePricingHistory } from '@/hooks/usePricingHistory';
+import { pricingUrlForPair, requestPricing } from '@/lib/trade/pricing-request';
+import { selectChartWindow } from '@/lib/trade/market-chart';
+import { poolTickerForKey } from '@/lib/trade/trade-pool-catalog';
+import { withCurrency } from '@/lib/trade/orderbook-format';
+
+
 import { TradeChartPoolHeader } from '@/components/trade/trade-chart-pool-header';
 import { TradeMarketSearch } from '@/components/trade/trade-market-search';
 import { TradePlatformAccessGate } from '@/components/trade/trade-platform-access-gate';
@@ -49,6 +57,7 @@ import {
   useEffect,
   useMemo,
   useState,
+  type ReactNode,
   type RefCallback,
 } from 'react';
 
@@ -125,14 +134,20 @@ function TradeChartWorkspace({
   onOpenPoolSpotlight,
   ohlcvEnabled,
   chartContainerRef,
+  bookToggle,
 }: {
   poolName: string;
   onOpenPoolSpotlight: () => void;
   ohlcvEnabled: boolean;
+  bookToggle: ReactNode;
   chartContainerRef: RefCallback<HTMLDivElement>;
 }) {
   const { currentNetwork } = useNetwork();
   const [chartInterval, setChartInterval] = useState<OhlcvInterval>(DEFAULT_INTERVAL);
+  const [line, setLine] = useState(false);
+  const pair = poolTickerForKey(currentNetwork, poolName);
+  const pricingUrl = ohlcvEnabled ? pricingUrlForPair(currentNetwork, pair, chartInterval) : null;
+  const pricing = usePricingHistory(pricingUrl, chartInterval);
   const [hoverCandle, setHoverCandle] = useState<{
     open: number;
     high: number;
@@ -165,9 +180,14 @@ function TradeChartWorkspace({
     return { price, bid: summary?.highest_bid, ask: summary?.lowest_ask };
   }, [book, markets, poolName]);
 
+  useEffect(() => setHoverCandle(null), [poolName, chartInterval, line]);
+  const { rows, usePricing } = useMemo(
+    () => selectChartWindow(data ?? [], pricing.data ?? [], chartInterval),
+    [data, pricing.data, chartInterval]
+  );
   const chartData = useMemo(
-    () => applyLivePriceToCandles(data ?? [], liveQuote, chartInterval),
-    [data, liveQuote, chartInterval]
+    () => usePricing ? rows : applyLivePriceToCandles(rows, liveQuote, chartInterval),
+    [rows, usePricing, liveQuote, chartInterval]
   );
 
   const market = useMemo(
@@ -180,63 +200,41 @@ function TradeChartWorkspace({
 
   const chartStatus = useMemo(() => {
     if (!ohlcvEnabled) return 'empty' as const;
-    if (isLoading && !chartData.length) return 'loading' as const;
+    if ((isLoading || pricing.isLoading) && !chartData.length) return 'loading' as const;
     if (error && !chartData.length) return 'error' as const;
     if (!chartData.length) return 'empty' as const;
     return null;
-  }, [ohlcvEnabled, isLoading, error, chartData]);
+  }, [ohlcvEnabled, isLoading, pricing.isLoading, error, chartData]);
 
   return (
     <div
       ref={chartContainerRef}
       className={cn('flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden', tradeChartWellClass)}
     >
-      <TradeChartPoolHeader
-        className="shrink-0"
-        poolName={poolName}
-        onPoolPickerOpen={onOpenPoolSpotlight}
-        lastPrice={liveQuote?.price ?? (market ? marketDisplayPrice(market) : null)}
-        changePercent={market?.price_change_percent_24h ?? null}
-        quoteVolume={market?.quote_volume ?? null}
-        marketPrice={liveQuote?.price ?? (market ? marketDisplayPrice(market) : null)}
-        bestBid={liveQuote?.bid ?? market?.highest_bid ?? null}
-        bestAsk={liveQuote?.ask ?? market?.lowest_ask ?? null}
-      />
-      <div className="flex shrink-0 items-center gap-2 border-b border-black/10 px-2 py-1 dark:border-white/5">
-        <div className="hidden min-w-0 flex-1 items-center gap-2 overflow-hidden pl-1 font-mono text-[11px] tabular-nums md:flex">
-          {legend ? (
-            <>
-              <span className="text-muted-foreground">{INTERVAL_LABEL[chartInterval]}</span>
-              <span className="text-muted-foreground">
-                O <span className="text-foreground">{formatTickerPrice(legend.open)}</span>
-              </span>
-              <span className="text-muted-foreground">
-                H <span className="text-foreground">{formatTickerPrice(legend.high)}</span>
-              </span>
-              <span className="text-muted-foreground">
-                L <span className="text-foreground">{formatTickerPrice(legend.low)}</span>
-              </span>
-              <span className="text-muted-foreground">
-                C{' '}
-                <span className={legendUp ? tradeUpTextClass : tradeDownTextClass}>
-                  {formatTickerPrice(legend.close)}
-                </span>
-              </span>
-            </>
-          ) : (
-            <span className="text-muted-foreground">OHLC</span>
-          )}
-        </div>
-        <div className="ml-auto flex items-center gap-0.5">
+      <div className="flex shrink-0">
+        <TradeChartPoolHeader
+          className="min-w-0 flex-1"
+          poolName={poolName}
+          onPoolPickerOpen={onOpenPoolSpotlight}
+          lastPrice={liveQuote?.price ?? (market ? marketDisplayPrice(market) : null)}
+          changePercent={market?.price_change_percent_24h ?? null}
+          quoteVolume={market?.quote_volume ?? null}
+          bestBid={liveQuote?.bid ?? market?.highest_bid ?? null}
+          bestAsk={liveQuote?.ask ?? market?.lowest_ask ?? null}
+        />
+        {bookToggle}
+      </div>
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-trade-shell">
+        <div className="flex max-w-full items-stretch overflow-x-auto">
           {OHLCV_INTERVALS.map((iv) => (
             <button
               key={iv}
               type="button"
               onClick={() => setChartInterval(iv)}
               className={cn(
-                'rounded px-1.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors',
+                'h-9 shrink-0 px-2 text-xs font-medium tabular-nums transition-colors',
                 iv === chartInterval
-                  ? 'bg-foreground/10 text-foreground'
+                  ? 'bg-primary/10 text-primary'
                   : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
               )}
               aria-pressed={iv === chartInterval}
@@ -244,15 +242,49 @@ function TradeChartWorkspace({
               {INTERVAL_LABEL[iv]}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setLine((value) => !value)}
+            aria-label={line ? 'Show candlestick chart' : 'Show line chart'}
+            title={line ? 'Show candlestick chart' : 'Show line chart'}
+            className="grid h-9 w-9 shrink-0 place-items-center border-l border-trade-shell text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+          >
+            {line ? <ChartCandlestick size={16} /> : <ChartLine size={16} />}
+          </button>
         </div>
+        {legend && (
+          <div className="ml-auto flex min-h-8 max-w-full items-center gap-2 overflow-x-auto px-3 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+            {usePricing && <span title="Reference prices from DripDrop. Volume reflects SofiSwap only.">Reference</span>}
+            <span>{INTERVAL_LABEL[chartInterval]}</span>
+            {([
+              ['O', legend.open],
+              ['H', legend.high],
+              ['L', legend.low],
+              ['C', legend.close],
+            ] as const).map(([label, value]) => (
+              <span key={label} className="inline-flex items-baseline gap-1">
+                {label}
+                <span className={cn(
+                  'font-sans text-xs font-medium tabular-nums',
+                  label !== 'C' ? 'text-foreground' : legendUp ? tradeUpTextClass : tradeDownTextClass
+                )}>
+                  {withCurrency(formatTickerPrice(value), pair.quote)}
+                </span>
+              </span>
+            ))}
+          </div>
+        )}
       </div>
       <TradeCandlestickChart
         className="flex-1"
+        line={line}
+        key={JSON.stringify([currentNetwork, poolName, chartInterval, usePricing])}
+        onLoadOlder={usePricing ? pricing.loadOlder : undefined}
         data={chartData}
         status={chartStatus}
         errorMessage={error}
         onLegendChange={setHoverCandle}
-        aria-label={`${poolName} candlestick chart`}
+        aria-label={`${poolName} ${line ? 'line' : 'candlestick'} chart`}
       />
     </div>
   );
@@ -312,7 +344,7 @@ export function TradePageShell() {
     showOrderbookWorkspace
   );
 
-  const { items: spotlightItems, error: marketError, isLoading: marketsLoading, revalidate: refreshMarkets, revision: marketRevision } = useTradeSpotlightPoolItems(currentNetwork);
+  const { items: spotlightItems, error: marketError, isLoading: marketsLoading, revalidate: refreshMarkets } = useTradeSpotlightPoolItems(currentNetwork);
   const { items: sptSpotlightItems } = useSptDiscovery(currentNetwork);
   // Tokens the connected wallet holds are indexed ahead of the native spot markets, so
   // "my tokens" searches and the initial result list lead with what is tradable today.
@@ -342,6 +374,14 @@ export function TradePageShell() {
     if (spotlightItems.length > 0) setMarketsSeenFor(currentNetwork);
   }, [spotlightItems.length, currentNetwork]);
   const hasMarkets = spotlightItems.length > 0 || marketsSeenFor === currentNetwork;
+
+  // The chart itself cannot mount until market discovery finishes.
+  useEffect(() => {
+    if (hasMarkets || !ohlcvEnabled || document.visibilityState !== 'visible') return;
+    const pair = poolTickerForKey(currentNetwork, poolName);
+    const url = pricingUrlForPair(currentNetwork, pair, DEFAULT_INTERVAL);
+    if (url) void requestPricing(url).catch(() => undefined);
+  }, [currentNetwork, poolName, ohlcvEnabled, hasMarkets]);
 
   useEffect(() => {
     const keys = tradePoolKeysForNetwork(currentNetwork);
@@ -435,7 +475,7 @@ export function TradePageShell() {
       <TradePlatformAccessGate verifyOrderbookTradingSetup={showOrderbookWorkspace} />
       <div
         className={cn(
-          'min-h-0 min-w-0 flex-col overflow-y-auto overscroll-y-contain md:overflow-hidden',
+          'min-h-0 min-w-0 flex-col overflow-y-auto overscroll-y-contain lg:overflow-hidden',
           showOrderbookWorkspace ? 'flex min-h-0 flex-1' : 'hidden'
         )}
         aria-hidden={!showOrderbookWorkspace}
@@ -450,16 +490,17 @@ export function TradePageShell() {
             {!marketsLoading ? <button type="button" onClick={refreshMarkets} className="rounded-md border border-trade-shell px-4 py-2 text-sm">Refresh markets</button> : null}
           </div>
         ) : <TradeWorkspaceLayout
-          key={`${currentNetwork}:${marketRevision}`}
-          className="h-full min-h-0 flex-1"
-          chart={
+          key={currentNetwork}
+          className="lg:h-full lg:min-h-0 lg:flex-1"
+          chart={(bookToggle) => (
             <TradeChartWorkspace
+              bookToggle={bookToggle}
               poolName={poolName}
               onOpenPoolSpotlight={() => setPoolSpotlightOpen(true)}
               ohlcvEnabled={ohlcvEnabled}
               chartContainerRef={setChartContainerRef}
             />
-          }
+          )}
           poolName={poolName}
         />}
       </div>

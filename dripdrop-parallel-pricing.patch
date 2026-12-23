@@ -1,0 +1,96 @@
+--- a/src/_services/pricing/tokenChartService.ts
++++ b/src/_services/pricing/tokenChartService.ts
+@@ -44,6 +44,8 @@
+   endMs?: number;
+   /** MAX from the first known price: Alchemy history, with the book only as a fallback. */
+   allTime?: boolean;
++  /** Fixed interval charts can overlap provider and order book I/O. */
++  parallelPricing?: boolean;
+ };
+ 
+ /** How far back MAX reads the book when Alchemy has nothing. */
+@@ -191,6 +193,14 @@
+     );
+     if (history.length > 0) return history;
+   }
++  const loadPricing = () => fetchAlchemy(entry.symbol, window.days, window.timeframe, { startMs, endMs }).catch(
++    (error: unknown) => {
++      console.warn('[TOKEN_CHART] Alchemy candles failed', entry.symbol, error instanceof Error ? error.message : error);
++      return [];
++    },
++  );
++  const supportsPricing = !window.allTime && window.timeframe !== '1min' && hasAlchemyCandleFallback(entry.symbol);
++  const pricing = window.parallelPricing && supportsPricing ? loadPricing() : null;
+   const bookStartMs = window.allTime ? Math.max(startMs, endMs - ALL_TIME_BOOK_FALLBACK_MS) : startMs;
+   const pages = await Promise.all(
+     bookPageRanges(bookStartMs, endMs, sourceSeconds).map((range) =>
+@@ -199,9 +209,7 @@
+   );
+   const book = dedupeByTimestamp(pages.flatMap((page) => page ?? []));
+   // MySo trades only on the book: no trades in the window means no candles, never a guess.
+-  if (!hasAlchemyCandleFallback(entry.symbol) || window.allTime) return book;
+-  // Alchemy's finest sample is 5 minutes, so 1m candles are book trades only.
+-  if (window.timeframe === '1min') return book;
++  if (!supportsPricing) return book;
+   // A thin book can't draw the range on its own; one source per window, so its prices never mix
+   // with Alchemy's mid-chart.
+   if (book.length > 0 && bookCoverage(book, startMs, endMs, sourceSeconds) >= BOOK_MIN_COVERAGE) {
+@@ -209,12 +217,7 @@
+   }
+ 
+   // Exact page range at the candle size's sample interval (chunked within Alchemy's limits).
+-  const alchemy = await fetchAlchemy(entry.symbol, window.days, window.timeframe, { startMs, endMs }).catch(
+-    (error: unknown) => {
+-      console.warn('[TOKEN_CHART] Alchemy candles failed', entry.symbol, error instanceof Error ? error.message : error);
+-      return [];
+-    },
+-  );
++  const alchemy = await (pricing ?? loadPricing());
+   // No explicit page: the request already covers the window ending now.
+   const ranged =
+     window.startMs == null && window.endMs == null
+@@ -345,6 +348,7 @@
+           {
+             days: (endMs - startMs) / 86_400_000,
+             timeframe: spec.timeframe,
++            parallelPricing: true,
+             startMs,
+             endMs,
+             ...(allTime ? { allTime: true } : {}),
+--- a/src/_services/pricing/tokenChartService.test.ts
++++ b/src/_services/pricing/tokenChartService.test.ts
+@@ -436,3 +436,34 @@
+   assert.equal(series!.to, new Date(before).toISOString());
+   assert.ok(series!.points.every((point) => point.t < before));
+ });
++
++test('BTC and ETH start interval pricing while book requests are still pending', async () => {
++  const now = Date.UTC(2026, 11, 23, 12);
++  for (const asset of ['bitcoin', 'ethereum']) {
++    for (const beforeMs of [undefined, now - DAY]) {
++      let release!: () => void;
++      const pending = new Promise<void>(resolve => { release = resolve; });
++      let bookStarted = false;
++      let providerCalls = 0;
++      const response = fetchIntervalCandles(asset, '4h', null, now, {
++        fetchBookCandles: async () => {
++          bookStarted = true;
++          await pending;
++          return [];
++        },
++        fetchAlchemyCandles: async () => {
++          providerCalls++;
++          return hourlyBook((beforeMs ?? now) - DAY, 24);
++        },
++      }, { beforeMs });
++      try {
++        assert.equal(bookStarted, true);
++        assert.equal(providerCalls, 1);
++      } finally {
++        release();
++      }
++      assert.ok((await response)?.points.length);
++      assert.equal(providerCalls, 1);
++    }
++  }
++});

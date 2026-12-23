@@ -53,7 +53,7 @@ export function indexerTradeRowToPrint(row: Record<string, unknown>): TradePrint
     return null;
   }
 
-  let side: 'buy' | 'sell' = 'buy';
+  let side: TradePrint['side'] = null;
   const rawSide = row.side ?? row.type ?? row.taker_side ?? row.takerSide;
   if (rawSide === 'sell' || rawSide === 'buy') {
     side = rawSide;
@@ -63,7 +63,14 @@ export function indexerTradeRowToPrint(row: Record<string, unknown>): TradePrint
     side = row.takerIsBid ? 'buy' : 'sell';
   }
 
-  return { price, size, side };
+  const timestamp = coerceFiniteNumber(row.timestamp ?? row.time ?? row.created_at ?? row.createdAt);
+  const timestampMs = timestamp == null ? null : timestamp < 1e12 ? timestamp * 1000 : timestamp;
+  return {
+    price, size, side,
+    ...(row.event_digest != null ? { eventId: String(row.event_digest) } : {}),
+    timestampMs: timestampMs != null && Number.isFinite(new Date(timestampMs).getTime()) ? timestampMs : null,
+    quoteVolume: coerceFiniteNumber(row.quote_volume ?? row.quoteVolume) ?? price * size,
+  };
 }
 
 function parseTradesResponseBody(json: unknown): TradePrint[] {
@@ -88,7 +95,7 @@ function parseTradesResponseBody(json: unknown): TradePrint[] {
       if (p) out.push(p);
     }
   }
-  return out;
+  return out.sort((a, b) => (b.timestampMs ?? 0) - (a.timestampMs ?? 0));
 }
 
 /**
@@ -197,7 +204,7 @@ export function indexerTradeRowToUserHistory(
     coerceFiniteNumber(row.quote_volume) ?? coerceFiniteNumber(row.quoteVolume) ?? price * size;
 
   return {
-    id: String(row.id ?? row.order_id ?? row.fill_id ?? `${ts ?? Date.now()}-${price}-${size}`),
+    id: String(row.event_digest ?? row.id ?? row.order_id ?? row.fill_id ?? `${ts ?? 0}-${price}-${size}`),
     market: poolName,
     time: timeStr,
     side,

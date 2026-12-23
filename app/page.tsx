@@ -27,20 +27,20 @@ export default function Home() {
                 className="hidden h-9 w-9 dark:block"
               />
             </span>
-            <span className="text-lg sm:text-[1.375rem] font-semibold tracking-tight text-foreground">
+            <span className="text-lg sm:text-[1.375rem] font-semibold tracking-tight text-primary">
               SofiSwap
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm text-muted-foreground md:flex">
+          <nav className="hidden items-center gap-4 lg:gap-7 text-sm text-muted-foreground md:flex">
             <a href="#markets" className="transition-colors hover:text-foreground">
               Markets
             </a>
             <a href="#social-proof" className="transition-colors hover:text-foreground">
-              Social proof
+              Social Proof Tokens
             </a>
-            <a href="#how-it-works" className="transition-colors hover:text-foreground">
-              How it works
+            <a href="#get-started" className="transition-colors hover:text-foreground">
+              Get started
             </a>
           </nav>
 
@@ -50,7 +50,7 @@ export default function Home() {
             className="justify-self-end h-9 rounded-full px-2 text-xs sm:px-4 sm:text-sm"
           >
             <Link href="/trade">
-              Open exchange <ArrowRight className="ml-1.5 size-3.5" />
+              Open exchange <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
             </Link>
           </Button>
         </div>

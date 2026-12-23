@@ -51,9 +51,6 @@
   font-display: swap;
 }
 
-/* Monospace font for code */
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@100;200;300;400;500;600;700;800&display=swap');
-
 /* Add custom fonts here:
 @import url('https://fonts.googleapis.com/css2?family=YourFont:wght@400;500;600;700&display=swap');
 */
@@ -187,6 +184,28 @@
     overflow: hidden;
   }
 
+  .dark .trade-viewport-shell,
+  .dark .trade-overlay {
+    --background: 150 7% 15%;
+    --foreground: 140 12% 94%;
+    --muted-foreground: 144 6% 70%;
+    --popover: 150 7% 17%;
+    --popover-foreground: var(--foreground);
+    --trade-shell-border: #373e3a;
+  }
+
+  .trade-viewport-shell,
+  .trade-overlay {
+    color: hsl(var(--foreground));
+    scrollbar-width: thin;
+  }
+
+  .trade-viewport-shell *,
+  .trade-overlay * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--muted-foreground) / 0.35) transparent;
+  }
+
   .trade-viewport-shell {
     height: 100vh;
     max-height: 100vh;
@@ -198,7 +217,8 @@
    * Light exchange is paper and ink. The site mint stays on the landing page;
    * a full mint canvas makes the book, chart, and ticket unreadable.
    */
-  html:not(.dark) .trade-viewport-shell {
+  html:not(.dark) .trade-viewport-shell,
+  html:not(.dark) .trade-overlay {
     --background: 140 8% 90%; /* #e3e7e5 ticket and nav */
     --foreground: 150 8% 14%; /* #212623 */
     --card: 140 8% 94%; /* #eef1ef */
@@ -250,15 +270,11 @@
   .trade-ticker-thumb {
     position: relative;
     display: inline-flex;
-    flex: 0 0 20px;
+    flex: 0 0 16px;
     align-items: center;
     justify-content: center;
-    width: 20px;
-    height: 20px;
-    min-width: 20px;
-    min-height: 20px;
-    max-width: 20px;
-    max-height: 20px;
+    width: 16px;
+    height: 16px;
     overflow: hidden;
   }
 

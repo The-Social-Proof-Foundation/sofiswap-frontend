@@ -15,7 +15,7 @@ const config: Config = {
         // System fonts (reliable fallbacks)
         'sans': ['Satoshi', 'system-ui', 'sans-serif'],
         'serif': ['Georgia', 'serif'],
-        'mono': ['JetBrains Mono', 'Monaco', 'Cascadia Code', 'Fira Code', 'monospace'],
+        'mono': ['Satoshi', 'system-ui', 'sans-serif'],
         
         // Modern web fonts (now using Satoshi)
         'display': ['Satoshi', 'system-ui', 'sans-serif'],

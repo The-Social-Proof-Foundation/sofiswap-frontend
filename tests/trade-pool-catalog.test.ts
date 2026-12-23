@@ -9,7 +9,7 @@ test('spotAssetSymbolDisplay does not throw on missing symbols', () => {
   assert.equal(spotAssetSymbolDisplay('   '), '—');
   assert.equal(spotAssetSymbolDisplay('—'), '—');
   assert.equal(spotAssetSymbolDisplay('MYSO'), 'MySo');
-  assert.equal(spotAssetSymbolDisplay('myusd'), 'MyUSD');
+  assert.equal(spotAssetSymbolDisplay('myusd'), 'myUSD');
   assert.equal(spotAssetSymbolDisplay('USDC'), 'USDC');
 });
 

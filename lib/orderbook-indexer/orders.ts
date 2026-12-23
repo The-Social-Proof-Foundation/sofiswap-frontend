@@ -98,3 +98,25 @@ export async function fetchAccountOpenOrders(input: {
     })),
   };
 }
+
+// Pool-wide order events are separate from fills and from a wallet's open orders.
+// The event quantity is the new size on modification or the removed size on cancellation.
+const orderUpdateSchema = indexedOrderSchema.pick({
+  order_id: true, type: true, price: true,
+}).extend({
+  remaining_quantity: finiteNumber,
+  timestamp: finiteNumber.refine((value) => Number.isFinite(new Date(value).getTime())),
+  status: z.string().min(1),
+});
+
+export async function fetchPoolOrderUpdates(network: NetworkType, poolName: string) {
+  const base = getOrderbookIndexerRestBase(network);
+  if (!base) throw new Error(orderbookIndexerNotConfiguredMessage());
+  const url = new URL(`order_updates/${encodeURIComponent(poolName)}`, indexerOriginPathPrefix(base));
+  // With no start_time the server silently drops all events older than 24 hours.
+  url.searchParams.set('start_time', '0');
+  url.searchParams.set('limit', '100');
+  const response = await fetch(url, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Order updates unavailable (${response.status})`);
+  return orderUpdateSchema.array().parse(await response.json());
+}

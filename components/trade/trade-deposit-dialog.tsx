@@ -167,7 +167,7 @@ export function TradeDepositDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!submitLock.current) onOpenChange(next); }}>
-      <DialogContent className="max-w-md">
+      <DialogContent overlayClassName="bg-black/60 backdrop-blur-sm" className="trade-overlay max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-md overflow-y-auto rounded-xl border-trade-shell bg-popover">
         <DialogHeader>
           <DialogTitle>
             {mode === 'deposit' ? 'Deposit' : 'Withdraw'} {activeSymbol}

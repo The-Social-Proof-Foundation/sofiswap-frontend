@@ -87,10 +87,12 @@ export const tradeWorkspaceRouteLoadingClass =
  */
 export const tradeUpTextClass = 'text-[#3d6b48] dark:text-[#9AE19D]';
 export const tradeDownTextClass = 'text-[#DC2626] dark:text-[#f07167]';
+export const tradeActionClass =
+  'gap-2 transition-[background-color,color,box-shadow,transform] duration-150 ease-out enabled:shadow-sm enabled:hover:shadow-md enabled:active:shadow-inner motion-safe:enabled:hover:-translate-y-px motion-safe:enabled:active:translate-y-px motion-reduce:transition-none';
 export const tradeUpFillClass =
-  'bg-[#3d6b48] text-[#f3faf4] hover:bg-[#3d6b48]/90 dark:bg-[#9AE19D] dark:text-[#1c2820] dark:hover:bg-[#9AE19D]/90';
+  'bg-[#3d6b48] text-[#f3faf4] hover:bg-[#43764f] active:bg-[#30563a] focus-visible:ring-[#3d6b48] dark:bg-[#9AE19D] dark:text-[#1c2820] dark:hover:bg-[#ade9b0] dark:active:bg-[#80cc86] dark:focus-visible:ring-[#9AE19D]';
 export const tradeDownFillClass =
-  'bg-[#DC2626] text-white hover:bg-[#DC2626]/90 dark:bg-[#f07167] dark:text-[#2a1210] dark:hover:bg-[#f07167]/90';
+  'bg-[#c42d2d] text-white hover:bg-[#d13232] active:bg-[#a52323] focus-visible:ring-[#c42d2d] dark:bg-[#f07167] dark:text-[#2a1210] dark:hover:bg-[#f58b83] dark:active:bg-[#df6157] dark:focus-visible:ring-[#f07167]';
 export const tradeUpDepthClass = 'bg-[#3d6b48]/12 dark:bg-[#9AE19D]/16';
 export const tradeDownDepthClass = 'bg-[#DC2626]/10 dark:bg-[#f07167]/16';
 
@@ -98,3 +100,8 @@ export const tradeDownDepthClass = 'bg-[#DC2626]/10 dark:bg-[#f07167]/16';
 export const tradeChartWellClass = 'bg-[#d5dbd8] dark:bg-[#1a1d1c]';
 /** Order book and the activity band: one step under the page, above the chart. */
 export const tradeRailWellClass = 'bg-[#e3e7e5] dark:bg-[#232725]';
+
+export const tradePanelTabsClass = 'bg-[#f4f6f5] dark:bg-[#2d3330]';
+export const tradeColumnHeaderClass =
+  'bg-[#d6ded9] dark:bg-[#191e1c] text-[11px] leading-4 font-medium text-[#435049] dark:text-[#bdc9c2] shadow-[inset_0_-1px_0_var(--trade-shell-border)]';
+export const tradeTableHeadClass = `sticky top-0 z-10 ${tradeColumnHeaderClass}`;

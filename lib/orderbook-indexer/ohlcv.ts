@@ -166,7 +166,9 @@ export function sortCandlestickDataAscending(data: CandlestickData[]): Candlesti
 
 export function ohlcvBucketStartSec(interval: OhlcvInterval, nowMs = Date.now()): number {
   const ms = OHLCV_INTERVAL_MS[interval];
-  return Math.floor(nowMs / ms) * (ms / 1000);
+  // PostgreSQL date_trunc('week') and DripDrop both use Monday UTC.
+  const origin = interval === '1w' ? 4 * 86_400_000 : 0;
+  return (Math.floor((nowMs - origin) / ms) * ms + origin) / 1000;
 }
 
 export type LiveCandleQuote = {

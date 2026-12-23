@@ -1,5 +1,6 @@
 'use client';
 
+import { tokenImage } from './token-mark';
 import { Check, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import Marquee from 'react-fast-marquee';
@@ -44,8 +45,8 @@ const bar = {
   muted: 'text-[#a0a0a0]',
   mutedHover: 'hover:text-[#c8c8c8]',
   body: 'text-[#e0e0e0]',
-  up: 'text-primary',
-  down: 'text-destructive',
+  up: 'text-[#9AE19D]',
+  down: 'text-[#f58b83]',
   menuBg: 'bg-[#1a1a1a]',
   menuBorder: 'border-trade-shell',
 } as const;
@@ -78,7 +79,7 @@ function nativeTickerRow(market: OrderbookMarketSummary): TickerRow {
     id: `native:${market.trading_pairs}`,
     href: `/trade?${TRADE_POOL_QUERY_KEY}=${encodeURIComponent(market.trading_pairs)}`,
     symbol,
-    avatarSrc: tickerAvatarSrc(symbol),
+    avatarSrc: tokenImage(symbol),
     avatarShape: 'circle',
     price: marketDisplayPrice(market),
     changePercent: market.price_change_percent_24h ?? 0,
@@ -120,9 +121,6 @@ function tickerSymbolAbbr(market: OrderbookMarketSummary): string {
   return raw.replace(/[^a-zA-Z0-9]/g, '').toUpperCase().slice(0, 5) || raw.slice(0, 4).toUpperCase();
 }
 
-function tickerAvatarSrc(symbol: string): string | null {
-  return symbol === 'MYSO' ? '/MySo-icon-green.png' : null;
-}
 
 function tickerAvatarTone(symbol: string): string {
   if (symbol === 'BTC') return 'bg-[#F7931A] text-white';
@@ -169,7 +167,7 @@ function TickerThumb({
       {src ? (
         // Decorative marquee thumb; next/image is a poor fit for auto-filled copies.
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" width={20} height={20} />
+        <img src={src} alt="" width={16} height={16} />
       ) : (
         <span className="text-[8px] font-semibold leading-none">{symbol.slice(0, 1)}</span>
       )}
@@ -187,14 +185,14 @@ function MarketMarqueeItem({ row }: { row: TickerRow }) {
   return (
     <Link
       href={row.href}
-      className="inline-flex h-10 items-center gap-2 whitespace-nowrap px-5 text-[13px] leading-none tabular-nums hover:opacity-80 focus-visible:outline focus-visible:outline-primary"
+      className="inline-flex h-[33px] items-center gap-2 whitespace-nowrap px-4 text-xs leading-none tabular-nums hover:opacity-80 focus-visible:outline focus-visible:outline-primary"
     >
       <TickerThumb src={row.avatarSrc} symbol={row.symbol} shape={row.avatarShape} />
       <span className="font-semibold leading-none tracking-wide text-[#e0e0e0]">{row.symbol}</span>
-      <span className="font-medium leading-none text-[#e0e0e0]">{priceLabel}</span>
+      <span className="font-medium leading-none text-[#b9c1bc]">{priceLabel}</span>
       <span
         className={cn(
-          'inline-flex shrink-0 items-center gap-0.5 text-[11px] font-normal leading-none tabular-nums',
+          'inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium leading-none tabular-nums',
           volColorClass
         )}
         title="24h price change"
@@ -238,7 +236,7 @@ export function TradeMarketTicker({ className }: { className?: string }) {
   return (
     <footer
       className={cn(
-        'flex h-10 shrink-0 items-stretch border-t',
+        'flex h-[34px] shrink-0 items-stretch border-t',
         bar.border,
         bar.bg,
         className
@@ -257,7 +255,7 @@ export function TradeMarketTicker({ className }: { className?: string }) {
               type="button"
               variant="ghost"
               className={cn(
-                'h-full min-h-10 gap-0.5 rounded-none px-6 text-[13px] font-normal shadow-none',
+                'h-full min-h-0 py-0 gap-0.5 rounded-none px-3 text-xs font-normal shadow-none',
                 bar.triggerBg,
                 bar.muted,
                 bar.triggerHover,
@@ -301,7 +299,7 @@ export function TradeMarketTicker({ className }: { className?: string }) {
       <div className="trade-marquee-edge-mask flex min-h-0 min-w-0 flex-1 items-center justify-start overflow-hidden self-stretch">
         {hasLiveData ? (
           <Marquee
-            speed={22}
+            speed={16}
             gradient={false}
             pauseOnHover
             autoFill
@@ -312,7 +310,7 @@ export function TradeMarketTicker({ className }: { className?: string }) {
             ))}
           </Marquee>
         ) : (
-          <span className="truncate px-5 text-xs text-muted-foreground" role="status">
+          <span className="truncate px-3 text-xs text-[#a0a0a0]" role="status">
             {isLoading
               ? 'Loading markets…'
               : error
@@ -324,14 +322,14 @@ export function TradeMarketTicker({ className }: { className?: string }) {
 
       <div
         className={cn(
-          'hidden min-h-10 shrink-0 items-stretch self-stretch border-l sm:flex',
+          'hidden min-h-0 shrink-0 items-stretch self-stretch border-l sm:flex',
           bar.border
         )}
       >
         <Button
           variant="ghost"
           className={cn(
-            'h-full min-h-10 gap-1 rounded-none border-y-0 border-l-0 border-r px-4 text-[13px] font-normal shadow-none md:px-6',
+            'h-full min-h-0 py-0 gap-1 rounded-none border-y-0 border-l-0 border-r px-3 text-xs font-normal shadow-none',
             bar.triggerBg,
             bar.border,
             bar.muted,

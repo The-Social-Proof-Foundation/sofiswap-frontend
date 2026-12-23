@@ -4,10 +4,11 @@ import type { SpotlightItem } from '@sehaj23/react-spotlight-search';
 import { ChevronRight, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { assetName, PairLabel, TokenMark } from './token-mark';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { useOrderbookMarketTicker } from '@/hooks/useOrderbookMarketTicker';
 import { useNetwork } from '@/lib/network-provider';
-import { formatReservationPercent } from '@/lib/graphql/spt-discovery';
+import { formatReservationPercent, reservationFillPercent } from '@/lib/graphql/spt-discovery';
 import {
   formatTickerPrice,
   marketDisplayPrice,
@@ -45,47 +46,6 @@ function baseSymbol(item: SpotlightItem): string {
   return word.slice(0, 8);
 }
 
-function tokenImage(symbol: string): string | null {
-  if (symbol === 'MYSO') return '/MySo-icon-green.png';
-  return null;
-}
-
-function tokenTone(symbol: string): string {
-  if (symbol === 'BTC') return 'bg-[#F7931A] text-white';
-  if (symbol === 'ETH') return 'bg-[#627EEA] text-white';
-  return 'bg-muted text-foreground';
-}
-
-function TokenMark({
-  symbol,
-  image,
-  square,
-}: {
-  symbol: string;
-  image?: string | null;
-  square?: boolean;
-}) {
-  const src = image || tokenImage(symbol);
-  return (
-    <span
-      className={cn(
-        'relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden text-[11px] font-semibold',
-        square ? 'rounded-md' : 'rounded-full',
-        src ? 'bg-muted' : tokenTone(symbol)
-      )}
-      aria-hidden
-    >
-      {src ? (
-        // Absolute so the file's intrinsic size cannot stretch the row.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt="" className="absolute inset-0 h-full w-full object-cover" />
-      ) : (
-        symbol.slice(0, 1)
-      )}
-    </span>
-  );
-}
-
 function quoteFor(item: SpotlightItem, markets: OrderbookMarketSummary[]) {
   const market = markets.find((row) => row.trading_pairs === item.id);
   if (!market) return null;
@@ -93,6 +53,36 @@ function quoteFor(item: SpotlightItem, markets: OrderbookMarketSummary[]) {
     price: marketDisplayPrice(market),
     change: market.price_change_percent_24h ?? null,
   };
+}
+
+function SearchAvatar({ item, reserved }: { item: SpotlightItem; reserved: number | null }) {
+  const symbol = baseSymbol(item);
+  const isSpt = item.id.startsWith('spt:') || item.id.startsWith('owned:');
+  const square = item.id.includes(':post:') || item.url.includes('/post/');
+
+  return (
+    <span className="relative grid h-10 w-10 shrink-0 place-items-center" aria-hidden>
+      <TokenMark
+        symbol={symbol}
+        image={item.icon}
+        square={square}
+      />
+      {isSpt && (
+        <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" fill="none" strokeWidth={1.5}>
+          <rect x="1" y="1" width="38" height="38" rx={square ? 9 : 19} className="stroke-muted-foreground/40" />
+          {reserved != null && reserved > 0 && (
+            <rect
+              x="1" y="1" width="38" height="38" rx={square ? 9 : 19}
+              pathLength="100" transform="rotate(180 20 20)"
+              className="stroke-primary motion-safe:transition-[stroke-dasharray] motion-safe:duration-300"
+              strokeLinecap="round"
+              strokeDasharray={`${reserved} 100`}
+            />
+          )}
+        </svg>
+      )}
+    </span>
+  );
 }
 
 export function TradeMarketSearch({
@@ -133,7 +123,7 @@ export function TradeMarketSearch({
     const q = query.trim().toLowerCase();
     if (!q) return items;
     return items.filter((item) => {
-      const haystack = [item.name, ...(item.tags ?? [])].join(' ').toLowerCase();
+      const haystack = [item.name, assetName(baseSymbol(item)), ...(item.tags ?? [])].join(' ').toLowerCase();
       return haystack.includes(q);
     });
   }, [items, query]);
@@ -148,6 +138,10 @@ export function TradeMarketSearch({
     setActive(0);
   }, [query, open]);
 
+  useEffect(() => {
+    if (open) document.getElementById(`market-option-${active}`)?.scrollIntoView({ block: 'nearest' });
+  }, [active, open, query]);
+
   const choose = (item: SpotlightItem) => {
     const next = [item.id, ...recentIds.filter((id) => id !== item.id)].slice(0, MAX_RECENT);
     setRecentIds(next);
@@ -160,12 +154,13 @@ export function TradeMarketSearch({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
-        overlayClassName="bg-black/50 backdrop-blur-sm"
-        className="top-[12vh] max-w-lg translate-y-0 gap-0 overflow-hidden p-0 sm:rounded-xl [&>button]:hidden"
+        overlayClassName="bg-black/60 backdrop-blur-sm"
+        className="trade-overlay top-[6dvh] w-[calc(100%-1.5rem)] max-w-lg translate-y-0 gap-0 overflow-hidden rounded-xl border-trade-shell bg-popover p-0 shadow-2xl sm:top-[12dvh] sm:[&>button]:hidden"
         aria-label="Search markets"
       >
-        <div className="flex items-center gap-2 border-b border-trade-shell px-3">
-          <Search className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+        <DialogTitle className="sr-only">Search markets</DialogTitle>
+        <div className="flex items-center gap-3 border-b border-trade-shell pl-4 pr-11 sm:pr-4">
+          <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
           <input
             ref={inputRef}
             value={query}
@@ -182,16 +177,20 @@ export function TradeMarketSearch({
                 choose(rows[active]);
               }
             }}
-            placeholder="Search tokens, markets, and wallets"
-            className="h-12 w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            placeholder="Search markets and wallets"
+            className="h-14 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground"
+            role="combobox"
+            aria-label="Search tokens, markets, and wallets"
+            aria-expanded
+            aria-activedescendant={rows[active] ? `market-option-${active}` : undefined}
             aria-autocomplete="list"
             aria-controls="trade-market-search-list"
           />
-          <kbd className="hidden rounded border border-trade-shell px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline">
+          <kbd className="hidden rounded border border-trade-shell px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground sm:inline">
             esc
           </kbd>
         </div>
-        <div id="trade-market-search-list" role="listbox" className="max-h-[min(24rem,60vh)] overflow-y-auto py-1">
+        <div id="trade-market-search-list" role="listbox" className="max-h-[min(28.5rem,65dvh)] overflow-y-auto overscroll-contain">
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {query.trim() ? 'No markets match that search.' : 'No markets on this network yet.'}
@@ -200,46 +199,49 @@ export function TradeMarketSearch({
             rows.map((item, index) => {
               const quote = quoteFor(item, markets);
               const reservedTag = item.tags?.find((tag) => tag.startsWith('reservation-pct:'));
-              const reserved = reservedTag ? Number(reservedTag.slice('reservation-pct:'.length)) : null;
-              const symbol = baseSymbol(item);
+              const reserved = reservationFillPercent(reservedTag?.slice('reservation-pct:'.length));
               const change = quote?.change;
+              const pair = item.url === '/trade' ? item.name.split(' / ') : [];
+              const subtype = item.name.match(/ (Profile SPT|Post SPT)$/)?.[1];
+              const title = subtype ? item.name.slice(0, -subtype.length).trim() : item.name;
               const showHeader = index === 0 || (recentCount > 0 && index === recentCount);
               const header = index < recentCount ? 'Recent' : query.trim() ? 'Results' : 'Markets';
               return (
                 <div key={item.id}>
                   {showHeader ? (
-                    <p className="px-3 pb-1 pt-2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+                    <p className="flex h-8 items-center border-b border-foreground/10 bg-foreground/[.03] px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                       {header}
                     </p>
                   ) : null}
                   <button
                     type="button"
+                    id={`market-option-${index}`}
+                    tabIndex={-1}
                     role="option"
                     aria-selected={index === active}
                     onMouseEnter={() => setActive(index)}
                     onClick={() => choose(item)}
                     className={cn(
-                      'flex w-full items-center gap-3 px-3 py-2 text-left',
-                      index === active ? 'bg-foreground/10' : 'hover:bg-foreground/5'
+                      'flex h-14 w-full items-center gap-2 border-b border-foreground/10 pl-3 pr-4 text-left',
+                      index === active ? 'bg-primary/10' : 'hover:bg-foreground/5'
                     )}
                   >
-                    <TokenMark
-                      symbol={symbol}
-                      image={item.icon}
-                      square={item.id.includes(':post:') || item.url.includes('/post/')}
-                    />
-                    <span className="min-w-0 flex-1 truncate text-sm font-medium text-[#1c2820] dark:text-[#e8ece9]">
-                      {item.name.replaceAll(' · ', ' ').replaceAll('·', '')}
+                    <SearchAvatar item={item} reserved={reserved} />
+                    <span className="min-w-0 flex-1 text-sm font-medium text-foreground">
+                      <span className="block truncate">
+                        {pair.length === 2 ? <PairLabel base={pair[0]} quote={pair[1]} /> : title}
+                      </span>
+                      {subtype && <span className="block text-xs font-normal text-muted-foreground">{subtype}</span>}
                     </span>
                     {quote?.price != null ? (
                       <span className="shrink-0 text-right">
-                        <span className="block font-mono text-xs tabular-nums text-[#1c2820] dark:text-[#e8ece9]">
+                        <span className="block text-right text-[13px] tabular-nums text-foreground">
                           ${formatTickerPrice(quote.price)}
                         </span>
                         {change != null ? (
                           <span
                             className={cn(
-                              'block font-mono text-[10px] tabular-nums',
+                              'block font-sans text-[11px] tabular-nums',
                               change > 0 ? tradeUpTextClass : change < 0 ? tradeDownTextClass : 'text-muted-foreground'
                             )}
                           >
@@ -248,16 +250,17 @@ export function TradeMarketSearch({
                           </span>
                         ) : null}
                       </span>
-                    ) : reserved != null && Number.isFinite(reserved) ? (
-                      <span className="shrink-0 font-mono text-xs tabular-nums text-[#1c2820] dark:text-[#e8ece9]">
+                    ) : reserved != null ? (
+                      <span className="shrink-0 text-right text-[13px] tabular-nums text-foreground">
                         {formatReservationPercent(reserved)}
+                        <span className="block text-[11px] text-muted-foreground">Reserved</span>
                       </span>
                     ) : (
-                      <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">
-                        {item.id.startsWith('owned:') ? 'Held' : item.id.startsWith('spt:') ? 'Social proof' : ''}
+                      <span className="shrink-0 text-[11px] uppercase tracking-wide text-muted-foreground">
+                        {item.id.startsWith('owned:') ? 'Held' : ''}
                       </span>
                     )}
-                    <ChevronRight className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
                   </button>
                 </div>
               );

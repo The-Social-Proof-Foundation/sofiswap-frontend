@@ -1,10 +1,7 @@
 'use client';
 
-/**
- * Order entry for the swap rail. Primary amount uses a transparent text input over
- * TextMorph so the caret and focus ring stay visible while digits morph on change.
- */
-
+import { ArrowRight, LoaderCircle, TrendingDown, TrendingUp } from 'lucide-react';
+import { editOrderInput, groupOrderInput, seedPriceText } from '@/lib/trade/order-input';
 import { Button } from '@/components/ui/button';
 import { useNetwork } from '@/lib/network-provider';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
@@ -15,39 +12,15 @@ import {
   type OrderSide,
   type PoolBookConstraints,
 } from '@/lib/trade/order-placement-utils';
-import { tradeDownFillClass, tradeUpFillClass } from '@/lib/trade-shell-styles';
+import { tradeActionClass, tradeDownFillClass, tradeUpFillClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
-import { TextMorph } from 'torph/react';
 import { useCallback, useId, useMemo, useState } from 'react';
 
 export type TradeOrderSide = OrderSide;
 export type TradeOrderType = OrderKind;
 
-function sanitizeDecimalInput(raw: string): string {
-  let s = raw.replace(/[^0-9.]/g, '');
-  const i = s.indexOf('.');
-  if (i !== -1) {
-    s = `${s.slice(0, i + 1)}${s.slice(i + 1).replace(/\./g, '')}`;
-  }
-  if (s.startsWith('.')) s = `0${s}`;
-  return s;
-}
-
-/**
- * Text used to seed the limit-price field. `String(value)` switches to exponent notation
- * below 1e-6 ("1e-7"), which `sanitizeDecimalInput` then collapses to "17" on the next
- * keystroke — so expand it into plain decimal first.
- */
-function seedPriceText(value: number | null): string {
-  if (value == null || !Number.isFinite(value) || value <= 0) return '0';
-  const plain = String(value);
-  if (!plain.includes('e') && !plain.includes('E')) return plain;
-  const decimals = Math.min(18, Math.max(0, -Math.floor(Math.log10(value)) + 6));
-  return value.toFixed(decimals).replace(/0+$/, '').replace(/\.$/, '');
-}
-
-/** Display string for TextMorph; preserves trailing "." while typing. */
-function formatMorphDecimal(raw: string): string {
+/** Display string for the order summary; preserves trailing "." while typing. */
+function formatSummaryDecimal(raw: string): string {
   if (!raw) return '0.00';
   if (raw === '.') return '0.';
   if (raw.endsWith('.')) {
@@ -70,30 +43,27 @@ function parsePositiveNumber(raw: string): number {
 }
 
 const sideToggleClass = cn(
-  'h-9 rounded-md text-[13px] font-semibold tracking-wide transition-colors',
+  tradeActionClass,
+  'inline-flex h-10 items-center justify-center rounded-md text-[13px] font-semibold tracking-wide',
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background',
-  'active:brightness-95 disabled:pointer-events-none disabled:opacity-50'
+  'disabled:pointer-events-none disabled:opacity-50'
 );
 
-/** Filled even when the other side is selected, so neither control reads as an empty outline. */
-const buyRestClass = cn(
-  'bg-[#2f4a38] text-[#e7f6e9] hover:bg-[#3a5c46] active:bg-[#284232] focus-visible:ring-[#3d6b48]',
-  'dark:bg-[#3d6b48] dark:text-[#e7f6e9] dark:hover:bg-[#4a7d56] dark:active:bg-[#345c3e] dark:focus-visible:ring-[#9AE19D]'
-);
-const buySelectedClass = cn(
-  'bg-[#3d6b48] text-[#f3faf4] hover:bg-[#4a7d56] active:bg-[#2f4a38] focus-visible:ring-[#3d6b48]',
-  'dark:bg-[#9AE19D] dark:text-[#1c2820] dark:hover:bg-[#b7ebba] dark:active:bg-[#86d48a] dark:focus-visible:ring-[#9AE19D]'
-);
-const sellRestClass = cn(
-  'bg-[#9a3a36] text-[#fde8e6] hover:bg-[#b0443f] active:bg-[#8a312d] focus-visible:ring-[#DC2626]',
-  'dark:bg-[#a34a45] dark:text-[#fde8e6] dark:hover:bg-[#c45a54] dark:active:bg-[#8f3f3b] dark:focus-visible:ring-[#f07167]'
-);
-const sellSelectedClass = cn(
-  'bg-[#DC2626] text-white hover:bg-[#ef4444] active:bg-[#b91c1c] focus-visible:ring-[#DC2626]',
-  'dark:bg-[#f07167] dark:text-[#2a1210] dark:hover:bg-[#f58b83] dark:active:bg-[#e15d52] dark:focus-visible:ring-[#f07167]'
+const restClass = 'bg-muted/40 text-muted-foreground focus-visible:ring-primary';
+
+const buyIdleClass = cn(
+  restClass,
+  'hover:bg-[#3d6b48]/10 hover:text-[#3d6b48] active:bg-[#3d6b48]/20',
+  'dark:hover:bg-[#9AE19D]/10 dark:hover:text-[#9AE19D] dark:active:bg-[#9AE19D]/20'
 );
 
-type BigMorphNumericInputProps = {
+const sellIdleClass = cn(
+  restClass,
+  'hover:bg-[#c42d2d]/10 hover:text-[#a52323] active:bg-[#c42d2d]/20',
+  'dark:hover:bg-[#f07167]/10 dark:hover:text-[#f58b83] dark:active:bg-[#f07167]/20'
+);
+
+type OrderInputProps = {
   id: string;
   label: string;
   value: string;
@@ -102,51 +72,36 @@ type BigMorphNumericInputProps = {
   inputLabel: string;
 };
 
-function BigMorphNumericInput({
+function OrderInput({
   id,
   label,
   value,
   onChange,
   symbol,
   inputLabel,
-}: BigMorphNumericInputProps) {
-  const amount = Number(value);
-  const isPlaceholder = !value || !Number.isFinite(amount) || amount === 0;
-
+}: OrderInputProps) {
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="block text-xs font-medium text-[#1c2820] dark:text-[#e8ece9]">
         {label}
       </label>
-      <div className="relative h-16 rounded-md bg-muted/20 focus-within:bg-muted/30">
-        <div className="pointer-events-none flex h-full max-w-[calc(100%-4.5rem)] items-center px-3">
-          <TextMorph
-            className={cn(
-              'text-3xl font-semibold tabular-nums tracking-tight',
-              isPlaceholder ? 'text-[#8b908e] dark:text-[#9a9e9c]' : 'text-[#1c2820] dark:text-[#e8ece9]'
-            )}
-            respectReducedMotion
-          >
-            {formatMorphDecimal(value)}
-          </TextMorph>
-        </div>
+      <div className="flex h-14 items-center gap-2 rounded-lg border border-trade-shell bg-black/5 px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 dark:bg-black/20">
         <input
           id={id}
-          value={value}
+          value={groupOrderInput(value)}
+          placeholder="0.00"
           inputMode="decimal"
           autoComplete="off"
           aria-label={inputLabel}
-          className={cn(
-            'absolute inset-0 z-[1] w-full cursor-text border-0 bg-transparent px-3',
-            'text-3xl font-semibold tabular-nums tracking-tight text-transparent',
-            'caret-[#1c2820] dark:caret-[#e8ece9]',
-            'focus-visible:outline-none focus-visible:ring-0'
-          )}
-          onChange={(e) => onChange(sanitizeDecimalInput(e.target.value))}
+          className="min-w-0 flex-1 bg-transparent text-2xl font-semibold tabular-nums tracking-tight text-foreground outline-none placeholder:text-muted-foreground"
+          onChange={({ currentTarget: input }) => {
+            const edit = editOrderInput(input.value, input.selectionStart ?? input.value.length);
+            input.value = edit.display;
+            input.setSelectionRange(edit.caret, edit.caret);
+            onChange(edit.value);
+          }}
         />
-        <span className="pointer-events-none absolute right-3 top-1/2 z-[2] -translate-y-1/2 text-sm font-semibold text-[#1c2820]/70 dark:text-[#e8ece9]/70">
-          {symbol}
-        </span>
+        <span className="text-sm font-semibold text-muted-foreground">{symbol}</span>
       </div>
     </div>
   );
@@ -223,7 +178,7 @@ export function TradeOrderPanel({
   const amountInputId = `${baseId}-amount`;
   const priceInputId = `${baseId}-price`;
 
-  const [amount, setAmount] = useState('0');
+  const [amount, setAmount] = useState('');
   const [limitPrice, setLimitPrice] = useState(() => seedPriceText(midPrice));
   /**
    * True once the trader has edited the price themselves. The book polls every ~2.5s and
@@ -290,7 +245,7 @@ export function TradeOrderPanel({
   const limitTotalLine = useMemo(() => {
     if (orderType !== 'limit' || amountNum <= 0 || limitPriceNum <= 0) return '—';
     if (side === 'buy') {
-      return `${formatMorphDecimal(amount)} ${quoteSymbol}`;
+      return `${formatSummaryDecimal(amount)} ${quoteSymbol}`;
     }
     const quote = amountNum * limitPriceNum;
     const formatted = new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(quote);
@@ -328,11 +283,11 @@ export function TradeOrderPanel({
 
   const youPay =
     amountNum > 0
-      ? `${formatMorphDecimal(amount)} ${spendSymbol}`
+      ? `${formatSummaryDecimal(amount)} ${spendSymbol}`
       : '—';
   const youReceive =
     amountNum > 0 && effectivePrice > 0
-      ? `${formatMorphDecimal(estimatedReceiveStr)} ${estReceiveSymbol}`
+      ? `${formatSummaryDecimal(estimatedReceiveStr)} ${estReceiveSymbol}`
       : '—';
 
   const submitLabel = isSubmitting
@@ -340,37 +295,40 @@ export function TradeOrderPanel({
     : `${side === 'buy' ? 'Buy' : 'Sell'} ${baseSymbol}`;
 
   return (
-    <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto px-3 py-3', className)}>
+    <div className={cn('flex min-h-0 flex-1 flex-col overflow-y-auto p-4', className)}>
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Buy or sell">
         <button
           type="button"
           onClick={() => onSideChange?.('buy')}
           aria-pressed={side === 'buy'}
-          className={cn(sideToggleClass, side === 'buy' ? buySelectedClass : buyRestClass)}
+          className={cn(sideToggleClass, side === 'buy' ? tradeUpFillClass : buyIdleClass)}
         >
+          <TrendingUp size={16} strokeWidth={2} aria-hidden />
           Buy
         </button>
         <button
           type="button"
           onClick={() => onSideChange?.('sell')}
           aria-pressed={side === 'sell'}
-          className={cn(sideToggleClass, side === 'sell' ? sellSelectedClass : sellRestClass)}
+          className={cn(sideToggleClass, side === 'sell' ? tradeDownFillClass : sellIdleClass)}
         >
+          <TrendingDown size={16} strokeWidth={2} aria-hidden />
           Sell
         </button>
       </div>
 
-      <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+      <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
         <span>Trade balance</span>
         <span className="tabular-nums font-medium text-foreground">
           {available > 0
-            ? `${new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(available)} ${spendSymbol}`
-            : `0 ${spendSymbol}`}
+            ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(available)
+            : '0'}{' '}
+          <span className="font-normal text-muted-foreground">{spendSymbol}</span>
         </span>
       </div>
 
       {orderType === 'limit' ? (
-        <BigMorphNumericInput
+        <OrderInput
           id={priceInputId}
           label="Limit price"
           value={limitPrice}
@@ -381,7 +339,7 @@ export function TradeOrderPanel({
       ) : null}
 
       <div className={orderType === 'limit' ? 'mt-3' : ''}>
-        <BigMorphNumericInput
+        <OrderInput
           id={amountInputId}
           label="Size"
           value={amount}
@@ -399,8 +357,8 @@ export function TradeOrderPanel({
             variant="outline"
             size="sm"
             disabled={pct !== 0 && pctDisabled}
-            className="h-7 rounded-md border-trade-shell bg-transparent px-0 text-[11px] font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-            onClick={() => (pct === 0 ? setAmount('0') : applyPercent(pct))}
+            className="h-8 rounded-md border-trade-shell bg-transparent px-0 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+            onClick={() => (pct === 0 ? setAmount('') : applyPercent(pct))}
           >
             {pct === 100 ? 'Max' : `${pct}%`}
           </Button>
@@ -432,7 +390,7 @@ export function TradeOrderPanel({
             <button
               type="button"
               onClick={onRetryData}
-              className="shrink-0 rounded-md border border-destructive/40 px-2 py-0.5 text-[11px] font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="shrink-0 rounded-md border border-destructive/40 px-2 py-0.5 text-xs font-medium text-destructive transition-colors hover:bg-destructive/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Retry
             </button>
@@ -446,11 +404,17 @@ export function TradeOrderPanel({
           disabled={!canSubmit}
           onClick={handleSubmit}
           className={cn(
+            tradeActionClass,
             'h-11 w-full rounded-md text-sm font-semibold',
             side === 'buy' ? tradeUpFillClass : tradeDownFillClass
           )}
         >
           {submitLabel}
+          {isSubmitting ? (
+            <LoaderCircle size={16} className="motion-safe:animate-spin" aria-hidden />
+          ) : (
+            <ArrowRight size={16} aria-hidden />
+          )}
         </Button>
       </div>
     </div>

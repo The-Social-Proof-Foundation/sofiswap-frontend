@@ -156,7 +156,7 @@ export function ProfileMenuWalletCopyRow({
         onClick={onCopy}
         title="Copy wallet address"
         className={cn(
-          'min-w-0 flex-1 cursor-pointer truncate rounded-sm px-0.5 py-0.5 text-left font-mono text-xs leading-none tracking-tight outline-none',
+          'min-w-0 flex-1 cursor-pointer truncate rounded-sm px-0.5 py-0.5 text-left font-sans text-xs leading-none tracking-tight outline-none',
           'text-muted-foreground transition-colors',
           'hover:text-secondary-foreground group-hover/wallet:text-secondary-foreground',
           'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover'
@@ -528,7 +528,7 @@ export function TradeNavProfileMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="z-[200] w-[min(calc(100vw-2rem),19rem)] rounded-xl border border-trade-shell bg-popover/90 p-0 shadow-lg backdrop-blur-xl supports-[backdrop-filter]:bg-popover/78"
+        className="trade-overlay z-[200] max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(calc(100vw-2rem),19rem)] overflow-y-auto rounded-xl border border-trade-shell bg-popover p-0 shadow-xl"
       >
         <div className="space-y-0 border-b border-trade-shell">
           <div className="flex items-start gap-1 px-3 pb-2 pt-1.5">

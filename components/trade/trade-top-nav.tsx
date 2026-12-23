@@ -24,9 +24,9 @@ import {
   writeTradeNavSegment,
   type TradeNavSegment,
 } from '@/lib/trade-nav-segment-storage';
-import { tradeRailSegmentListClass } from '@/lib/trade-shell-styles';
+import { tradeActionClass, tradeRailSegmentListClass, tradeUpFillClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
-import { Search } from 'lucide-react';
+import { ArrowRight, Search } from 'lucide-react';
 
 export type { TradeNavSegment };
 
@@ -45,8 +45,9 @@ function tradeNavSegmentItems(): SlidingSegmentItem[] {
     {
       value: 'social-proof-tokens',
       label: (
-        <span className="block min-w-0 max-w-full truncate text-inherit px-0 md:px-2 2xl:px-4">
-          Social Proof Tokens
+        <span className="block min-w-0 max-w-full truncate text-inherit px-0">
+          <span className="hidden min-[400px]:inline">Social Proof Tokens</span>
+          <span className="min-[400px]:hidden">SPTs</span>
         </span>
       ),
       triggerClassName: cn(tradeNavSegmentTriggerBase),
@@ -66,12 +67,12 @@ function TradeSpotlightSearchTrigger({
       type="button"
       onClick={onClick}
       className={cn(
-        'flex h-11 max-w-full items-center rounded-full border border-trade-shell bg-muted/50 text-left text-[13px] text-muted-foreground',
+        'flex h-10 max-w-full items-center rounded-full border border-trade-shell bg-muted/50 text-left text-[13px] text-muted-foreground',
         'w-full justify-start gap-2 px-3.5',
-        'sm:rounded-xl sm:w-11 sm:shrink-0 sm:justify-center sm:gap-0 sm:px-0',
-        'lg:rounded-full lg:w-[min(100%,14rem)] lg:justify-start lg:gap-2 lg:px-3.5 xl:w-[min(100%,21rem)]',
-        'shadow-[0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:bg-muted/70 hover:text-foreground',
-        'dark:bg-muted/30 dark:hover:bg-[#242826]',
+        'sm:rounded-full sm:w-11 sm:shrink-0 sm:justify-center sm:gap-0 sm:px-0',
+        'lg:rounded-full lg:w-[min(100%,16rem)] lg:justify-start lg:gap-2 lg:px-3.5 xl:w-[min(100%,21rem)]',
+        'shadow-[0_1px_0_rgba(255,255,255,0.04)] transition-colors hover:bg-white hover:text-foreground',
+        'dark:bg-muted/30 dark:hover:bg-[#39403b]',
         'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         className
       )}
@@ -79,10 +80,10 @@ function TradeSpotlightSearchTrigger({
     >
       <Search className="shrink-0 opacity-65" size={16} strokeWidth={1.75} aria-hidden />
       <span className="min-w-0 flex-1 truncate sm:hidden lg:block">
-        Search your tokens, markets, and wallets
+        Search markets and wallets
       </span>
       <Kbd
-        className="hidden h-5 min-w-[1.25rem] shrink-0 justify-center px-1 py-0 font-mono text-[9px] leading-none lg:inline-flex"
+        className="hidden h-5 min-w-[1.25rem] shrink-0 justify-center px-1 py-0 font-sans text-xs leading-none lg:inline-flex"
         aria-hidden
       >
         /
@@ -119,18 +120,17 @@ function TradeNavSegmentTabs({
 function TradeNavBrand({
   mounted,
   logoSrc,
-  linkClassName,
+  compact,
 }: {
   mounted: boolean;
   logoSrc: string;
-  linkClassName?: string;
+  compact?: boolean;
 }) {
   return (
     <Link
       href="/"
       className={cn(
         'group flex shrink-0 items-center gap-2 font-satoshi text-[1.375rem] font-semibold tracking-tight transition-opacity hover:opacity-90 sm:gap-3',
-        linkClassName
       )}
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center">
@@ -146,9 +146,8 @@ function TradeNavBrand({
           <div className="h-9 w-9" aria-hidden />
         )}
       </div>
-      <span className="inline-flex items-baseline">
-        <span className="text-primary">Sofi</span>
-        <span className="text-foreground">Swap</span>
+      <span className={cn('items-baseline', compact ? 'hidden min-[420px]:inline-flex' : 'inline-flex')}>
+        <span className="text-primary">SofiSwap</span>
       </span>
     </Link>
   );
@@ -181,11 +180,6 @@ function TradeNavAuthActions({
 
   return (
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-      {!isConfigured ? (
-        <span className="hidden text-xs text-muted-foreground sm:inline">
-          Set env to enable login
-        </span>
-      ) : null}
       {isAuthenticated && wallet ? (
         <>
           <TradeNavFundsBar poolName={poolName} />
@@ -196,7 +190,7 @@ function TradeNavAuthActions({
           type="button"
           size="sm"
           variant="default"
-          className="font-medium"
+          className={cn(tradeActionClass, tradeUpFillClass, 'h-10 font-semibold')}
           disabled={!isConfigured || isLoading || isSigningIn}
           onClick={onSignIn}
         >
@@ -212,6 +206,7 @@ function TradeNavAuthActions({
                       <>
                         <span className="sm:hidden">Log In</span>
                         <span className="hidden sm:inline">Get started</span>
+                        <ArrowRight size={16} aria-hidden />
                       </>
                     )}
         </Button>
@@ -333,46 +328,42 @@ export function TradeTopNav({
   return (
     <header
       className={cn(
-        'sticky top-0 z-50 border-b border-trade-shell bg-background/65 backdrop-blur-xl supports-[backdrop-filter]:bg-background/55',
+        'sticky top-0 z-50 shrink-0 border-b border-trade-shell bg-background',
         className
       )}
     >
-      <div className="w-full px-4 sm:px-6">
-        {/* Mobile: brand + auth, search, segment bar */}
-        <div className="flex flex-col sm:hidden">
-          <div className="flex h-[3.75rem] items-center justify-between gap-3">
-            <TradeNavBrand mounted={mounted} logoSrc={logoSrc} />
+      <div className="w-full px-3 sm:px-4 xl:px-5">
+        {/* Mobile: brand and account above search and market tabs */}
+        <div className="flex flex-col min-[832px]:hidden">
+          <div className="flex h-16 items-center justify-between gap-2">
+            <TradeNavBrand mounted={mounted} logoSrc={logoSrc} compact={loggedIn} />
             <TradeNavAuthActions {...authProps} />
           </div>
-          {onOpenTradeSearch ? (
-            <div className="pb-2">
-              <TradeSpotlightSearchTrigger onClick={onOpenTradeSearch} />
-            </div>
-          ) : null}
-          <div
-            className={cn(
-              'border-t border-trade-shell bg-background/50 py-2 backdrop-blur-xl',
-              'supports-[backdrop-filter]:bg-background/45'
+          <div className="flex items-center gap-2 pb-3">
+            {onOpenTradeSearch && (
+              <TradeSpotlightSearchTrigger
+                onClick={onOpenTradeSearch}
+                className="w-10 shrink-0 justify-center px-0 [&>span]:hidden"
+              />
             )}
-          >
             <TradeNavSegmentTabs
               segment={segment}
               onSegmentChange={setSegment}
               className="w-full min-w-0"
-              listClassName="h-11 w-full max-w-none"
+              listClassName="h-10 w-full max-w-none"
             />
           </div>
         </div>
 
         {/* Desktop: logged-in → search centered; guest → search right-aligned next to Get started */}
-        <div className="hidden h-[3.75rem] items-center gap-2 sm:flex sm:gap-3">
-          <div className="flex min-w-0 shrink-0 items-center gap-4 sm:gap-6">
+        <div className="hidden h-16 items-center gap-3 min-[832px]:flex">
+          <div className="flex min-w-0 shrink-0 items-center gap-4 xl:gap-6">
             <TradeNavBrand mounted={mounted} logoSrc={logoSrc} />
             <TradeNavSegmentTabs
               segment={segment}
               onSegmentChange={setSegment}
               className="min-w-0 flex-initial"
-              listClassName="h-11 w-full max-w-[min(100%,20rem)] sm:max-w-[22rem]"
+              listClassName="h-10 w-full max-w-[min(100%,20rem)] sm:max-w-[19rem]"
             />
           </div>
           {loggedIn ? (

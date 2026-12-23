@@ -129,6 +129,11 @@ export function isUsdQuoteSymbol(symbol: string | null | undefined): boolean {
   return USD_QUOTE_SYMBOLS.has((symbol ?? '').trim().toUpperCase());
 }
 
+export function withCurrency(value: string, symbol: string): string {
+  if (!isUsdQuoteSymbol(symbol) || !/^[+-]?\d/.test(value)) return value;
+  return value.replace(/^([+-]?)/, (_, sign) => sign + '$');
+}
+
 /** `NEXT_PUBLIC_RESERVATION_USD_PER_MYSO` — the app's single USD-per-MYSO assumption. */
 export function usdPerMysoRate(): number | null {
   const raw = typeof process !== 'undefined' ? process.env.NEXT_PUBLIC_RESERVATION_USD_PER_MYSO?.trim() : '';

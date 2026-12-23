@@ -865,7 +865,7 @@ function HoldersTable({ rows }: { rows: readonly SocialProofHolderRow[] }) {
             <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Amount</th>
           </tr>
         </thead>
-        <tbody className="font-mono tabular-nums">
+        <tbody className="font-sans tabular-nums">
           {rows.length === 0 ? (
             <tr>
               <td

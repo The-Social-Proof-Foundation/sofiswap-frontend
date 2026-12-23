@@ -18,7 +18,7 @@ export function Footer() {
 
   return (
     <footer className="bg-card border-t border-border">
-      <div className="mx-auto w-full px-8 pt-8 pb-4">
+      <div className="mx-auto w-full max-w-[82rem] px-5 pt-12 pb-8 sm:px-8 lg:pt-16">
         <div className="flex flex-col lg:flex-row lg:justify-between lg:items-start mb-8 lg:mb-12">
           {/* Left side - Logo and subtitle */}
           <div className="flex flex-col space-y-4 mb-12 lg:mb-0 items-center lg:items-start lg:flex-shrink-0">
@@ -36,7 +36,7 @@ export function Footer() {
                   <div className="w-8 h-8" />
                 )}
               </div>
-              <span className="hidden font-satoshi font-semibold lg:inline text-2xl font-semibold transition-all text-[hsl(var(--foreground))]">
+              <span className="font-satoshi text-2xl font-semibold tracking-tight text-primary">
                 SofiSwap
               </span>
             </Link>
@@ -104,22 +104,22 @@ export function Footer() {
              </div>
 
              {/* Center - Terms and Privacy - Mobile: centered, Desktop: absolutely centered */}
-             <div className="flex flex-col items-center sm:absolute sm:left-1/2 sm:transform sm:-translate-x-1/2 order-2 sm:order-2">
-               <div className="flex gap-4 text-xs mb-2 md:mb-0 translate-y-0 md:translate-y-2">
-                 <Link href="https://docs.google.com/document/d/1qxKECZAOfgaZxl49Y3PhP9oAxB1yOsKJLasPEU-b6GY/" className="hover:underline text-[hsl(var(--secondary))] transition-colors duration-300 font-medium hover:font-semibold">
+             <div className="flex flex-col items-center md:absolute md:left-1/2 md:transform md:-translate-x-1/2 order-2 sm:order-2">
+               <div className="flex gap-4 text-xs mb-2 md:mb-0">
+                 <Link href="https://docs.google.com/document/d/1qxKECZAOfgaZxl49Y3PhP9oAxB1yOsKJLasPEU-b6GY/" className="hover:underline text-muted-foreground transition-colors duration-300 font-medium hover:font-semibold">
                    Terms of Service
                  </Link>
-                 <Link href="https://docs.google.com/document/d/1_lFu0GsqmcsyiuKrlGF-RBz6nd4Gm3vGluxhALiXYQA/" className="hover:underline text-[hsl(var(--secondary))] transition-colors duration-300 font-medium hover:font-semibold">
+                 <Link href="https://docs.google.com/document/d/1_lFu0GsqmcsyiuKrlGF-RBz6nd4Gm3vGluxhALiXYQA/" className="hover:underline text-muted-foreground transition-colors duration-300 font-medium hover:font-semibold">
                    Privacy Policy
                  </Link>
                </div>
 
                {/* Mobile: Show copyright info centered below terms */}
                <div className="text-center sm:hidden">
-                 <Link href="https://socialproof.foundation" target="_blank" rel="noopener noreferrer" className="text-xs text-[hsl(var(--secondary))] hover:underline hover:font-medium block">
+                 <Link href="https://socialproof.foundation" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:underline hover:font-medium block">
                    The Social Proof Foundation, LLC.
                  </Link>
-                 <p className="text-xs text-[hsl(var(--secondary))]">
+                 <p className="text-xs text-muted-foreground">
                    © Copyright {new Date().getFullYear()}. All Rights Reserved.
                  </p>
                </div>
@@ -127,10 +127,10 @@ export function Footer() {
 
              {/* Right side - Copyright info (Desktop only) */}
              <div className="hidden sm:flex sm:flex-col sm:items-end order-3 sm:order-3">
-               <Link href="https://socialproof.foundation" target="_blank" rel="noopener noreferrer" className="text-xs text-[hsl(var(--secondary))] hover:underline hover:font-medium block">
+               <Link href="https://socialproof.foundation" target="_blank" rel="noopener noreferrer" className="text-xs text-muted-foreground hover:underline hover:font-medium block">
                  The Social Proof Foundation, LLC.
                </Link>
-               <p className="text-xs text-[hsl(var(--secondary))]">
+               <p className="text-xs text-muted-foreground">
                  © Copyright {new Date().getFullYear()}. All Rights Reserved.
                </p>
              </div>

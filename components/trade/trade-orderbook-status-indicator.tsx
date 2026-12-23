@@ -150,7 +150,7 @@ export function TradeOrderbookStatusIndicator() {
             type="button"
             variant="ghost"
             className={cn(
-              'h-full min-h-10 gap-1.5 rounded-none px-4 text-[13px] font-normal shadow-none md:px-6',
+              'h-full min-h-0 gap-1.5 rounded-none px-3 py-0 text-xs font-normal shadow-none',
               bar.triggerBg,
               bar.muted,
               bar.triggerHover,
@@ -160,7 +160,7 @@ export function TradeOrderbookStatusIndicator() {
           >
             <span
               className={cn(
-                'inline-flex h-2 w-2 shrink-0 rounded-full',
+                'inline-flex h-1.5 w-1.5 shrink-0 rounded-full',
                 dotClass
               )}
               aria-hidden
@@ -191,7 +191,7 @@ export function TradeOrderbookStatusIndicator() {
           type="button"
           variant="ghost"
           className={cn(
-            'h-full min-h-10 gap-1.5 rounded-none px-4 text-[13px] font-normal shadow-none md:px-6',
+            'h-full min-h-0 gap-1.5 rounded-none px-3 py-0 text-xs font-normal shadow-none',
             bar.triggerBg,
             bar.muted,
             bar.triggerHover,
@@ -210,7 +210,7 @@ export function TradeOrderbookStatusIndicator() {
         >
           <span
             className={cn(
-              'ob-status-dot inline-flex h-2 w-2 shrink-0 rounded-full transition-shadow duration-300',
+              'ob-status-dot inline-flex h-1.5 w-1.5 shrink-0 rounded-full transition-shadow duration-300',
               dotClass
             )}
             aria-hidden
@@ -258,19 +258,19 @@ export function TradeOrderbookStatusIndicator() {
             <dl className="space-y-2 text-[#b0b0b0]">
               <div className="flex justify-between gap-3 gap-y-1">
                 <dt className="shrink-0 text-[#888]">On-chain head</dt>
-                <dd className="text-right font-mono tabular-nums text-[#e4e4e4]">
+                <dd className="text-right font-sans tabular-nums text-[#e4e4e4]">
                   {data.latest_onchain_checkpoint.toLocaleString()}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 gap-y-1">
                 <dt className="shrink-0 text-[#888]">Synced checkpoint</dt>
-                <dd className="text-right font-mono tabular-nums text-[#e4e4e4]">
+                <dd className="text-right font-sans tabular-nums text-[#e4e4e4]">
                   {data.earliest_checkpoint.toLocaleString()}
                 </dd>
               </div>
               <div className="flex justify-between gap-3 gap-y-1">
                 <dt className="shrink-0 text-[#888]">Lag (checkpoints)</dt>
-                <dd className="text-right font-mono tabular-nums text-[#e4e4e4]">
+                <dd className="text-right font-sans tabular-nums text-[#e4e4e4]">
                   {data.max_checkpoint_lag}
                 </dd>
               </div>

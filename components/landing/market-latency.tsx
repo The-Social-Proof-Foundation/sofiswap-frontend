@@ -25,11 +25,11 @@ export function MarketLatency() {
     }
   }
   return (
-    <div className="mt-3 border-t border-foreground/10 pt-3">
-      <div className="flex flex-wrap items-center gap-3 text-sm font-bold text-primary">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-3 text-sm font-medium text-muted-foreground">
         <button
           type="button"
-          className="inline-flex items-center gap-2 hover:underline disabled:opacity-60"
+          className="inline-flex items-center gap-2 transition-colors hover:text-primary disabled:opacity-60"
           disabled={busy}
           onClick={measure}
         >
@@ -38,8 +38,8 @@ export function MarketLatency() {
         </button>
         <output>{result}</output>
       </div>
-      <p className="mt-2 text-xs leading-5 text-muted-foreground">
-        Market data round trip in ms. Execution times vary.
+      <p className="text-xs leading-5 text-muted-foreground">
+        Measures market data latency only.
       </p>
     </div>
   );

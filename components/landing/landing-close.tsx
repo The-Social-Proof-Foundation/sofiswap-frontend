@@ -1,55 +1,41 @@
 import Link from 'next/link';
-import { ArrowRight, Search } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
-import { Button } from '@/components/ui/button';
+const steps = [
+  ['Sign in', 'Open the exchange and select Get started to connect your account.'],
+  [
+    'Fund your balance',
+    'Choose a pair and select Deposit to move funds from your wallet.',
+  ],
+  [
+    'Place an order',
+    'Choose Buy or Sell, enter an amount and review the fees before signing.',
+  ],
+];
 
 export function LandingClose() {
   return (
-    <section className="px-5 py-9 sm:px-8 lg:py-12">
-      <div className="relative mx-auto max-w-[78rem] overflow-hidden rounded-3xl bg-primary px-7 py-7 text-primary-foreground sm:px-12 sm:py-8 lg:px-16">
-        <div
-          className="absolute -right-24 -top-24 size-72 rounded-full border border-primary-foreground/15"
-          aria-hidden
-        />
-        <div
-          className="absolute -bottom-32 left-[20%] size-56 rounded-full border border-primary-foreground/10"
-          aria-hidden
-        />
-
-        <div className="relative grid gap-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)] lg:items-end">
-          <div>
-            <h2 className="max-w-3xl text-[clamp(2rem,4.5vw,4rem)] font-semibold leading-[0.95] tracking-[-0.05em]">
-              Ready to trade?
-            </h2>
-            <p className="mt-2 max-w-xl text-base leading-7 opacity-80">
-              Sign trades with your wallet.
-            </p>
-          </div>
-          <div className="flex flex-col gap-3 sm:flex-row lg:justify-end">
-            <Button
-              asChild
-              size="lg"
-              variant="secondary"
-              className="h-12 rounded-full bg-[hsl(var(--background))] px-7 text-[hsl(var(--foreground))] hover:bg-[hsl(var(--background))]/90 active:scale-[0.98]"
-            >
-              <Link href="/trade">
-                Enter SofiSwap <ArrowRight className="ml-2 size-4" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="h-12 rounded-full border-primary-foreground/35 bg-transparent px-7 text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground active:scale-[0.98]"
-            >
-              <Link href="/trade/spt">
-                <Search className="mr-2 size-4" />
-                Explore tokens
-              </Link>
-            </Button>
-          </div>
-        </div>
+    <section id="get-started" className="mx-auto max-w-[82rem] landing-section scroll-mt-16 px-5 sm:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-5">
+        <h2 className="text-4xl font-bold tracking-tight sm:text-5xl">Your first spot trade</h2>
+        <Link
+          href="/trade"
+          className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90"
+        >
+          Get started <ArrowRight size={17} />
+        </Link>
       </div>
+      <ol className="mt-10 grid gap-8 md:mt-14 md:grid-cols-3 md:gap-12">
+        {steps.map(([title, copy], i) => (
+          <li key={title} className="border-t border-border pt-6">
+            <h3 className="flex items-center gap-3 text-xl font-bold">
+              <span className="text-sm tabular-nums text-primary">0{i + 1}</span>
+              {title}
+            </h3>
+            <p className="mt-3 max-w-sm leading-7 text-muted-foreground">{copy}</p>
+          </li>
+        ))}
+      </ol>
     </section>
   );
 }

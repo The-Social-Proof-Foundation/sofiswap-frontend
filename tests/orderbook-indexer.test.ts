@@ -24,7 +24,7 @@ import {
   indexerTradeRowToPrint,
   indexerTradeRowToUserHistory,
 } from '../lib/orderbook-indexer/trades';
-import { buildAccountOrdersUrl, fetchAccountOpenOrders } from '../lib/orderbook-indexer/orders';
+import { buildAccountOrdersUrl, fetchAccountOpenOrders, fetchPoolOrderUpdates } from '../lib/orderbook-indexer/orders';
 import { spotlightItemsFromIndexerPools } from '../lib/trade/indexer-pools-spotlight';
 import { getOrderbookStatusUrl } from '../lib/orderbook-status';
 
@@ -287,6 +287,8 @@ test('trade mappers accept the live server base_volume, type, and millisecond ti
   };
 
   assert.deepEqual(indexerTradeRowToPrint(serverRow), {
+    timestampMs: serverRow.timestamp,
+    quoteVolume: serverRow.quote_volume,
     price: 2.5,
     size: 4,
     side: 'sell',
@@ -334,7 +336,7 @@ test('open orders use the indexed orders contract and keep only live statuses', 
   assert.deepEqual(result.data, [
     {
       id: '99',
-      market: 'MySo-MyUSD',
+      market: 'MySo-myUSD',
       side: 'buy',
       price: '0.004',
       quantity: '10',
@@ -348,4 +350,23 @@ test('orderbook status URL is resolved for localnet from the local indexer', () 
   process.env.NEXT_PUBLIC_ORDERBOOK_INDEXER_LOCALNET_URL = 'http://127.0.0.1:9008/';
   assert.equal(getOrderbookStatusUrl('localnet'), 'http://127.0.0.1:9008/status');
   assert.equal(getOrderbookStatusUrl('testnet'), 'https://orderbook.testnet.mysocial.network/status');
+});
+
+test('bid and ask history requests pool-wide order updates independently of completed trades', async () => {
+  process.env.NEXT_PUBLIC_ORDERBOOK_INDEXER_LOCALNET_URL = 'http://127.0.0.1:9008/api/';
+  const updates = [
+    { order_id: '8', type: 'sell', status: 'canceled', price: 3, remaining_quantity: 2, timestamp: 1788807803000 },
+    { order_id: '9', type: 'buy', status: 'placed', price: 2, remaining_quantity: 5, timestamp: 1788807802000 },
+  ];
+  mock.method(globalThis, 'fetch', async (input: string | URL | Request) => {
+    assert.equal(String(input), 'http://127.0.0.1:9008/api/order_updates/BTC_MYUSD?start_time=0&limit=100');
+    return Response.json(updates);
+  });
+  assert.deepEqual(await fetchPoolOrderUpdates('localnet', 'BTC_MYUSD'), updates);
+});
+
+test('legacy trade rows preserve unknown sides and convert Unix seconds to milliseconds', () => {
+  assert.deepEqual(indexerTradeRowToPrint({ price: 0.004702, size: 100, time: 1788807803 }), {
+    price: 0.004702, size: 100, side: null, timestampMs: 1788807803000, quoteVolume: 0.004702 * 100,
+  });
 });

@@ -21,7 +21,7 @@ export function spotAssetSymbolDisplay(symbol: string | null | undefined): strin
   if (!s || s === '—') return s || '—';
   const u = s.toUpperCase();
   if (u === 'MYSO') return 'MySo';
-  if (u === 'MYUSD') return 'MyUSD';
+  if (u === 'MYUSD') return 'myUSD';
   if (u === 'USDC') return 'USDC';
   return s;
 }

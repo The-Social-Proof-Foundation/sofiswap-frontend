@@ -10,6 +10,7 @@ import {
   TradePanelCenteredState,
   TradePanelCenteredStateFrame,
 } from '@/components/trade/trade-panel-centered-state';
+import { BookHistoryPanel } from './book-history-panel';
 import { TradeHistoryPanel } from '@/components/trade/trade-history-panel';
 import { TradeOpenOrdersTable } from '@/components/trade/trade-open-orders-table';
 import { TradeOrderBookPanel } from '@/components/trade/trade-order-book-panel';
@@ -33,27 +34,44 @@ import { executePlaceMarketOrder } from '@/lib/tx/place-market-order';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
 import { generateClientOrderId } from '@/lib/trade/order-placement-utils';
 import { ORDERBOOK_DEFAULT_LEVELS_PER_SIDE } from '@/lib/trade/orderbook-types';
-import { tradeRailWellClass } from '@/lib/trade-shell-styles';
+import { tradePanelTabsClass, tradeRailWellClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
-import { ArrowRightToLine, Menu } from 'lucide-react';
+import { PanelRightClose, PanelRightOpen } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-const MD_QUERY = '(min-width: 768px)';
-/** Swap-only column on very large viewports (Tailwind 2xl). */
-const VIEWPORT_2XL_QUERY = '(min-width: 1536px)';
-/**
- * With order book open: OB and swap are each 1/6 of the row; together = 1/3.
- * OB sits inside the workspace ((100−⅙)% wide), so OB flex-basis = ⅙÷(100−⅙) = 20% of workspace.
- */
-const ORDERBOOK_FLEX_BASIS_PCT_OF_WORKSPACE = (100 / 6) / (100 - 100 / 6);
-/** Floor / cap order book + swapping column width (desktop rail). */
-const MIN_ORDERBOOK_SWAP_PX = 240;
-const MAX_ORDERBOOK_SWAP_PX = 480;
+const DESKTOP_QUERY = '(min-width: 1024px)';
+const RAIL_WIDTH = 'clamp(16.5rem, 18vw, 22rem)';
+const ORDER_FORM_WIDTH = 'calc(clamp(17rem, 19vw, 23rem) + 1rem)';
+const panelTabListClass = 'h-10 gap-0 pb-0';
+const drawerTransition = 'motion-safe:transition-[width] motion-safe:duration-[120ms] motion-safe:ease-[cubic-bezier(0.22,1,0.36,1)]';
 /** Open trades height bounds (% of vertical split to the left of the swap column). */
 const OPEN_TRADES_MIN_PCT = 4.25;
 const OPEN_TRADES_MAX_PCT = 32;
+
+// The two panels can remount independently on resize, collapse or route refresh.
+function usePanelTab(key: string, options: readonly string[]) {
+  const [tab, setTab] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem(key);
+      if (saved && options.includes(saved)) return saved;
+    } catch {
+      // Storage may be disabled.
+    }
+    return options[0];
+  });
+  const select = (next: string) => {
+    if (!options.includes(next)) return;
+    setTab(next);
+    try {
+      sessionStorage.setItem(key, next);
+    } catch {
+      // Keep the in-memory selection.
+    }
+  };
+  return [tab, select] as const;
+}
 
 function OpenTradesSection({
   className,
@@ -74,7 +92,7 @@ function OpenTradesSection({
     signIn,
     keypair,
   } = useMySocialAuth();
-  const [segment, setSegment] = useState<string>('open-orders');
+  const [segment, setSegment] = usePanelTab('sofiswap.activity', ['open-orders', 'my-trades', 'trade-history']);
   const [cancelingOrderId, setCancelingOrderId] = useState<string | null>(null);
 
   const openOrdersTabActive = segment === 'open-orders';
@@ -170,24 +188,17 @@ function OpenTradesSection({
     return [
       { id: 'open-orders', label: 'Open Orders' },
       {
-        id: 'trade-history',
-        label: 'Trade History',
-        suffix: tradeHistorySuffix,
-      },
-      {
         id: 'my-trades',
         label: 'My Trades',
         suffix: myTradesSuffix,
       },
+      {
+        id: 'trade-history',
+        label: 'Trade History',
+        suffix: tradeHistorySuffix,
+      },
     ];
   }, [tradeHistoryCount, myTradesCount]);
-
-  useEffect(() => {
-    const ids = tabs.map((t) => t.id);
-    if (!ids.includes(segment)) {
-      setSegment(ids[0] ?? 'open-orders');
-    }
-  }, [tabs, segment]);
 
   const onGetStarted = useCallback(() => {
     void signIn('none');
@@ -253,6 +264,7 @@ function OpenTradesSection({
 
   const renderEmptyState = () => (
     <TradeActivityEmptyState
+      message={segment === 'my-trades' ? 'No trades yet' : 'No open orders'}
       showGetStarted={showSignInOnEmpty}
       onGetStarted={onGetStarted}
     />
@@ -267,18 +279,18 @@ function OpenTradesSection({
       )}
       aria-label="Open orders and trade history"
     >
-      <div className="shrink-0 border-b border-black/10 bg-[#f4f6f5] dark:border-white/10 dark:bg-[#2c3230]">
+      <div className={cn('shrink-0 overflow-x-auto overflow-y-hidden', tradePanelTabsClass)}>
         <Tabs
           tabs={tabs}
           activeTab={segment}
-          onTabChange={(id) => setSegment(id)}
+          onTabChange={setSegment}
           aria-label="Panel view"
-          listClassName="gap-3 pb-0"
-          tabStripInsetClassName="px-2 md:px-3"
-          triggerClassName="px-2 py-1 font-medium"
+          listClassName="h-10 gap-0 pb-0"
+          tabStripInsetClassName="px-0"
+          triggerClassName="h-full px-2 sm:px-4 py-1 font-medium [&>span]:text-xs sm:[&>span]:text-sm"
         />
       </div>
-      <div className="flex min-h-0 flex-1 flex-col overflow-auto px-2 py-2 md:px-3">
+      <div className="flex min-h-0 flex-1 flex-col overflow-auto">
         {segment === 'open-orders' ? (
           openOrdersTabActive &&
           isAuthenticated &&
@@ -330,7 +342,7 @@ function OpenTradesSection({
         ) : null}
 
         {segment === 'trade-history' ? (
-          tradeHistoryTabActive && poolTradesLoading ? (
+          tradeHistoryTabActive && poolTradesLoading && poolTrades.length === 0 ? (
             <TradePanelCenteredStateFrame>
               <TradePanelCenteredState
                 variant="muted"
@@ -340,7 +352,8 @@ function OpenTradesSection({
             </TradePanelCenteredStateFrame>
           ) : (
             <TradeHistoryPanel
-              className="min-h-[8rem]"
+              className="min-h-0"
+              poolName={poolName}
               trades={poolTrades}
               isLoading={poolTradesLoading}
               error={poolTradesError}
@@ -395,25 +408,21 @@ function OpenTradesSection({
   );
 }
 
-type OrderBookRailSegment = 'orderbook' | 'trade-history';
 
 const orderBookRailTabs: UnderlineTabItem[] = [
   { id: 'orderbook', label: 'Orderbook' },
-  { id: 'trade-history', label: 'History' },
+  { id: 'book-history', label: 'History' },
 ];
 
 function OrderBookSection({
   className,
-  onClosePanel,
   poolName,
 }: {
   className?: string;
-  /** Desktop rail: leave button to the left of the Orderbook / History segment switch. */
-  onClosePanel?: () => void;
   poolName: string;
 }) {
   const { currentNetwork } = useNetwork();
-  const [segment, setSegment] = useState<OrderBookRailSegment>('orderbook');
+  const [segment, setSegment] = usePanelTab('sofiswap.book', ['orderbook', 'book-history']);
 
   const { baseSymbol, quoteSymbol } = useMemo(() => {
     const { base, quote } = poolTickerForKey(currentNetwork, poolName);
@@ -423,32 +432,11 @@ function OrderBookSection({
     };
   }, [currentNetwork, poolName]);
 
-  const showOrderbookLadder = segment === 'orderbook';
-  const showTradeTape = segment === 'trade-history';
-
   const {
     data: orderBook,
     error: orderBookError,
     isLoading: orderBookLoading,
-  } = usePoolOrderBook({ poolName, enabled: showOrderbookLadder });
-
-  const {
-    data: tradesRaw,
-    error: tradesError,
-    isLoading: tradesLoading,
-  } = usePoolTrades({ poolName, enabled: showTradeTape });
-
-  const tradeTapeEmptyDetail = useMemo(() => {
-    if (!getOrderbookIndexerRestBase(currentNetwork)) {
-      return tradeTapeIndexerUnsetDetail();
-    }
-    if (process.env.NODE_ENV === 'development') {
-      return 'If this stays empty, ensure the indexer has a pools row for this market name and order_fills is populated.';
-    }
-    return undefined;
-  }, [currentNetwork]);
-
-  const trades = useMemo(() => [...tradesRaw].reverse(), [tradesRaw]);
+  } = usePoolOrderBook({ poolName, enabled: segment === 'orderbook' });
 
   return (
     <div
@@ -459,31 +447,16 @@ function OrderBookSection({
       )}
       aria-label="Orderbook"
     >
-      <div className="flex shrink-0 items-center gap-1 pr-1">
-        {onClosePanel ? (
-          <button
-            type="button"
-            onClick={onClosePanel}
-            className={cn(
-              'ml-1 inline-flex size-6 shrink-0 items-center justify-center rounded-md p-0',
-              'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-            )}
-            aria-label="Leave order book and history panel"
-            title="Leave panel"
-          >
-            <ArrowRightToLine className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        ) : null}
+      <div className={cn('flex shrink-0 items-center', tradePanelTabsClass)}>
         <Tabs
           tabs={orderBookRailTabs}
           activeTab={segment}
-          onTabChange={(id) => setSegment(id as OrderBookRailSegment)}
+          onTabChange={setSegment}
           aria-label="Orderbook panel"
           className="min-w-0 flex-1"
-          listClassName="gap-3 pb-0"
-          tabStripInsetClassName="px-2"
-          triggerClassName="px-1 py-1 text-[13px] font-medium"
+          listClassName={panelTabListClass}
+          tabStripInsetClassName="px-0"
+          triggerClassName="h-full px-3 py-1 text-[13px] font-semibold"
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -497,11 +470,10 @@ function OrderBookSection({
             maxLevelsPerSide={ORDERBOOK_DEFAULT_LEVELS_PER_SIDE}
           />
         ) : (
-          <TradeHistoryPanel
-            trades={trades}
-            isLoading={tradesLoading}
-            error={tradesError}
-            emptyDetail={tradeTapeEmptyDetail}
+          <BookHistoryPanel
+            poolName={poolName}
+            baseSymbol={baseSymbol}
+            quoteSymbol={quoteSymbol}
           />
         )}
       </div>
@@ -521,17 +493,11 @@ function SwappingInputsSection({
   className,
   style,
   poolName,
-  orderBookCollapsed,
-  onToggleOrderBook,
-  showOrderBookToggle,
   onTradeComplete,
 }: {
   className?: string;
   style?: CSSProperties;
   poolName: string;
-  orderBookCollapsed?: boolean;
-  onToggleOrderBook?: () => void;
-  showOrderBookToggle?: boolean;
   /** Called after a successful trade so the parent can refresh sibling panels. */
   onTradeComplete?: () => void;
 }) {
@@ -695,32 +661,16 @@ function SwappingInputsSection({
       style={style}
       aria-label="Swapping inputs"
     >
-      <div className="flex shrink-0 items-center">
-        {showOrderBookToggle && onToggleOrderBook && orderBookCollapsed ? (
-          <button
-            type="button"
-            onClick={onToggleOrderBook}
-            className={cn(
-              'ml-2 inline-flex size-6 shrink-0 items-center justify-center rounded-md p-0',
-              'text-muted-foreground hover:bg-muted/80 hover:text-foreground',
-              'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
-            )}
-            aria-label="Show order book and history panel"
-            aria-expanded={false}
-            aria-controls="trade-orderbook-panel"
-          >
-            <Menu className="h-3.5 w-3.5" aria-hidden />
-          </button>
-        ) : null}
+      <div className={cn('flex shrink-0 items-center', tradePanelTabsClass)}>
         <Tabs
           tabs={[...swapOrderTypeTabs]}
           activeTab={orderType}
           onTabChange={(id) => setOrderType(id as SwapOrderTypeSegment)}
           aria-label="Order type"
           className="min-w-0 flex-1"
-          listClassName="gap-4 pb-0"
-          tabStripInsetClassName="px-3"
-          triggerClassName="px-1 py-1 text-[13px] font-semibold"
+          listClassName={panelTabListClass}
+          tabStripInsetClassName="px-0"
+          triggerClassName="h-full px-3 py-1 text-[13px] font-semibold"
         />
       </div>
       <TradeOrderPanel
@@ -745,32 +695,18 @@ function SwappingInputsSection({
   );
 }
 
-function useIsMd() {
-  const [isMd, setIsMd] = useState(false);
+function useIsDesktop() {
+  const [isDesktop, setIsDesktop] = useState(false);
 
   useEffect(() => {
-    const mq = window.matchMedia(MD_QUERY);
-    setIsMd(mq.matches);
-    const onChange = () => setIsMd(mq.matches);
+    const mq = window.matchMedia(DESKTOP_QUERY);
+    setIsDesktop(mq.matches);
+    const onChange = () => setIsDesktop(mq.matches);
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
-  return isMd;
-}
-
-function useIsViewport2xl() {
-  const [is2xl, setIs2xl] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia(VIEWPORT_2XL_QUERY);
-    setIs2xl(mq.matches);
-    const onChange = () => setIs2xl(mq.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
-  return is2xl;
+  return isDesktop;
 }
 
 export function TradeWorkspaceLayout({
@@ -778,53 +714,46 @@ export function TradeWorkspaceLayout({
   poolName = 'MYSO_MYUSD',
   className,
 }: {
-  chart: ReactNode;
+  chart: (bookToggle: ReactNode) => ReactNode;
   poolName?: string;
   className?: string;
 }) {
-  const isMd = useIsMd();
-  const isViewport2xl = useIsViewport2xl();
+  const isDesktop = useIsDesktop();
   const [orderBookCollapsed, setOrderBookCollapsed] = useState(false);
+  const [drawerClosing, setDrawerClosing] = useState(false);
   const [tradeRefreshNonce, setTradeRefreshNonce] = useState(0);
 
   const toggleOrderBook = useCallback(() => {
-    setOrderBookCollapsed((c) => !c);
-  }, []);
+    setDrawerClosing(!orderBookCollapsed && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setOrderBookCollapsed(!orderBookCollapsed);
+  }, [orderBookCollapsed]);
 
-  const closeOrderBookPanel = useCallback(() => {
-    setOrderBookCollapsed(true);
-  }, []);
+  // Keep the rows visible during exit, then unmount to stop polling.
+  // A canceled transition (e.g. switching layouts) may never emit transitionend.
+  useEffect(() => {
+    if (!drawerClosing) return;
+    const timer = window.setTimeout(() => setDrawerClosing(false), 170);
+    return () => window.clearTimeout(timer);
+  }, [drawerClosing]);
 
   const handleTradeComplete = useCallback(() => {
     setTradeRefreshNonce((n) => n + 1);
   }, []);
 
-  /** Swap column: fixed % of full trade row (viewport-wide). OB open → ⅙ (Tailwind arbitrary). */
-  const swapColumnClass = orderBookCollapsed
-    ? isViewport2xl
-      ? 'w-1/5'
-      : 'w-1/4'
-    : 'w-[16.666667%]';
-
   const handleClass =
     'w-px shrink-0 bg-trade-shell-border after:bg-trade-shell-border focus-visible:ring-offset-background';
 
-  if (!isMd) {
+  if (!isDesktop) {
     return (
       <div
-        className={cn(
-          'flex w-full flex-col overflow-x-hidden',
-        className,
-          /* Below md: height follows content so the scrollable page column can move. */
-          'md:min-h-0 md:flex-1 md:overflow-hidden'
-        )}
+        className={cn('flex w-full shrink-0 flex-col overflow-x-hidden', className)}
         aria-label="Trading workspace"
       >
         {/* Mobile stack: chart (capped) → order book → swap → activity; parent scrolls. */}
-        <div className="flex h-[min(38vh,20rem)] min-h-[10.5rem] max-h-[24rem] shrink-0 flex-col overflow-hidden border-b border-trade-shell">
-          {chart}
+        <div className="flex h-[min(38vh,20rem)] min-h-[17rem] max-h-[24rem] shrink-0 flex-col overflow-hidden border-b border-trade-shell">
+          {chart(null)}
         </div>
-        <div className="flex h-[min(28vh,16rem)] min-h-[9rem] max-h-[18.5rem] shrink-0 flex-col overflow-hidden">
+        <div className="flex h-[min(28vh,16rem)] min-h-[14rem] max-h-[18.5rem] shrink-0 flex-col overflow-hidden">
           <OrderBookSection
             poolName={poolName}
             className="h-full min-h-0 flex-1 border-t-0"
@@ -837,7 +766,7 @@ export function TradeWorkspaceLayout({
         />
         <OpenTradesSection
           poolName={poolName}
-          className="min-h-[min(40vh,19rem)] shrink-0"
+          className="h-[min(40vh,19rem)] min-h-[13rem] shrink-0"
           refreshNonce={tradeRefreshNonce}
         />
       </div>
@@ -856,40 +785,51 @@ export function TradeWorkspaceLayout({
           className="h-full min-h-0 flex-1"
         >
           <ResizablePanel
-            defaultSize={72}
+            defaultSize={76}
             minSize={52}
             maxSize={99}
             order={1}
             className="min-h-0 min-w-0"
           >
-            {orderBookCollapsed ? (
-              <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">{chart}</div>
-            ) : (
-              <div className="flex h-full min-h-0 min-w-0 flex-row overflow-hidden">
-                <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">{chart}</div>
-                <div
-                  id="trade-orderbook-panel"
-                  className="box-border flex h-full min-h-0 min-w-0 shrink-0 grow-0 flex-col overflow-hidden border-l border-trade-shell"
-                  style={{
-                    flex: `0 0 ${ORDERBOOK_FLEX_BASIS_PCT_OF_WORKSPACE * 100}%`,
-                    minWidth: MIN_ORDERBOOK_SWAP_PX,
-                    maxWidth: MAX_ORDERBOOK_SWAP_PX,
-                  }}
-                >
-                  <OrderBookSection
-                    className="h-full flex-1 border-t-0"
-                    onClosePanel={closeOrderBookPanel}
-                    poolName={poolName}
-                  />
+            <div className="flex h-full min-h-0 min-w-0 overflow-hidden">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+                {chart(
+                  <button
+                    type="button"
+                    onClick={toggleOrderBook}
+                    aria-expanded={!orderBookCollapsed}
+                    aria-controls="trade-orderbook-panel"
+                    aria-label={orderBookCollapsed ? 'Show order book and history panel' : 'Hide order book and history panel'}
+                    title={orderBookCollapsed ? 'Show order book' : 'Hide order book'}
+                    className="inline-flex h-14 w-14 shrink-0 items-center justify-center border-b border-trade-shell text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    {orderBookCollapsed ? <PanelRightOpen size={16} aria-hidden /> : <PanelRightClose size={16} aria-hidden />}
+                  </button>
+                )}
+              </div>
+              <div
+                id="trade-orderbook-panel"
+                aria-hidden={orderBookCollapsed}
+                inert={orderBookCollapsed}
+                className={cn('h-full shrink-0 overflow-hidden', drawerTransition)}
+                style={{ width: orderBookCollapsed ? 0 : RAIL_WIDTH }}
+                onTransitionEnd={(event) => {
+                  if (event.target === event.currentTarget && event.propertyName === 'width') setDrawerClosing(false);
+                }}
+              >
+                <div className="h-full border-l border-trade-shell" style={{ width: RAIL_WIDTH }}>
+                  {(!orderBookCollapsed || drawerClosing) && (
+                    <OrderBookSection className="h-full border-t-0" poolName={poolName} />
+                  )}
                 </div>
               </div>
-            )}
+            </div>
           </ResizablePanel>
           <ResizableHandle className={handleClass} />
           <ResizablePanel
             id="trade-open-trades-panel"
             order={2}
-            defaultSize={28}
+            defaultSize={24}
             minSize={OPEN_TRADES_MIN_PCT}
             maxSize={OPEN_TRADES_MAX_PCT}
             className="min-h-0 min-w-0"
@@ -905,17 +845,8 @@ export function TradeWorkspaceLayout({
 
       <SwappingInputsSection
         poolName={poolName}
-        className={cn(
-          'box-border h-full shrink-0 border-t-0 md:border-l md:border-trade-shell',
-          swapColumnClass
-        )}
-        style={{
-          minWidth: MIN_ORDERBOOK_SWAP_PX,
-          maxWidth: MAX_ORDERBOOK_SWAP_PX,
-        }}
-        orderBookCollapsed={orderBookCollapsed}
-        onToggleOrderBook={toggleOrderBook}
-        showOrderBookToggle
+        className={cn('box-border h-full shrink-0 border-t-0 border-l border-trade-shell', drawerTransition)}
+        style={{ width: orderBookCollapsed ? 'clamp(18rem, 24vw, 25rem)' : ORDER_FORM_WIDTH }}
         onTradeComplete={handleTradeComplete}
       />
     </div>

@@ -126,12 +126,12 @@ async function withCandle24hChange(
   );
 }
 
-export function formatTickerPrice(n: number | null): string {
+export function formatTickerPrice(n: number | null, minimumCents = false): string {
   if (n == null || !Number.isFinite(n) || n <= 0) return '—';
   if (n >= 1000) {
     return new Intl.NumberFormat('en-US', {
       maximumFractionDigits: 2,
-      minimumFractionDigits: 0,
+      minimumFractionDigits: minimumCents ? 2 : 0,
     }).format(n);
   }
   if (n >= 1) {

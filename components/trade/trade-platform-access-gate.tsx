@@ -44,7 +44,7 @@ type GateMode = 'idle' | 'blocked' | 'join' | 'repair' | 'hidden';
 
 const tradeGateDialogOverlayClassName = 'bg-black/45 backdrop-blur-md';
 const tradeGateDialogContentClassName = cn(
-  'border border-trade-shell bg-background shadow-2xl',
+  'trade-overlay max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl border border-trade-shell bg-popover shadow-2xl',
   '[&>button:last-child]:hidden'
 );
 

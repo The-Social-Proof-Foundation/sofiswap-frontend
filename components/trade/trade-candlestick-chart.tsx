@@ -2,6 +2,7 @@
 
 import {
   CandlestickSeries,
+  LineSeries,
   CrosshairMode,
   HistogramSeries,
   LineStyle,
@@ -11,11 +12,14 @@ import {
   type IPriceLine,
   type ISeriesApi,
   type MouseEventParams,
+  type PriceFormatCustom,
   type Time,
 } from 'lightweight-charts';
 import { useTheme } from 'next-themes';
 import { useEffect, useRef } from 'react';
 
+import { createOrderPriceFormat } from '@/lib/trade/orderbook-format';
+import { needsChartHistory } from '@/lib/trade/market-chart';
 import { tradeChartWellClass } from '@/lib/trade-shell-styles';
 import { cn } from '@/lib/utils';
 import type { TradeCandle } from '@/lib/orderbook-indexer/ohlcv';
@@ -36,15 +40,13 @@ function canvasColor(token: string, fallback: string): string {
   return `hsl(${v})`;
 }
 
-function priceFormatForCandles(data: CandlestickData[] | null): {
-  type: 'price';
-  precision: number;
-  minMove: number;
-} {
-  const prices = (data ?? []).flatMap((c) => [c.open, c.high, c.low, c.close]);
-  const min = Math.min(...prices.filter((n) => Number.isFinite(n) && n > 0));
+function priceFormatForCandles(data: CandlestickData[] | null): PriceFormatCustom {
+  let min = Infinity;
+  for (const { low } of data ?? []) {
+    if (low > 0 && low < min) min = low;
+  }
   const precision = !Number.isFinite(min) ? 4 : min >= 100 ? 2 : min >= 1 ? 4 : min >= 0.01 ? 5 : 6;
-  return { type: 'price', precision, minMove: 10 ** -precision };
+  return { type: 'custom', formatter: createOrderPriceFormat(precision).format, minMove: 10 ** -precision };
 }
 
 function candleVolume(candle: CandlestickData): number {
@@ -61,27 +63,33 @@ export type ChartLegendCandle = {
 
 export function TradeCandlestickChart({
   data,
+  line = false,
   className,
   status,
   errorMessage,
+  onLoadOlder,
   onLegendChange,
   'aria-label': ariaLabel = 'Spot price candlestick chart',
 }: {
   data: CandlestickData[] | null;
+  line?: boolean;
   className?: string;
   status?: 'loading' | 'error' | 'empty' | null;
   errorMessage?: string | null;
   /** Last hovered candle; null when the crosshair leaves the plot. */
+  onLoadOlder?: () => void;
   onLegendChange?: (candle: ChartLegendCandle | null) => void;
   'aria-label'?: string;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
-  const seriesRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
+  const seriesRef = useRef<ISeriesApi<'Candlestick'> | ISeriesApi<'Line'> | null>(null);
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const priceLineRef = useRef<IPriceLine | null>(null);
   const colorsRef = useRef({ up: '#9AE19D', down: '#f07167' });
   const dataRef = useRef(data);
+  const loadOlderRef = useRef(onLoadOlder);
+  loadOlderRef.current = onLoadOlder;
   const legendRef = useRef(onLegendChange);
   dataRef.current = data;
   legendRef.current = onLegendChange;
@@ -103,7 +111,7 @@ export function TradeCandlestickChart({
       layout: {
         background: { color: bg },
         textColor: fg,
-        fontFamily: 'inherit',
+        fontFamily: 'Satoshi, system-ui, sans-serif',
         fontSize: 11,
         attributionLogo: false,
       },
@@ -117,8 +125,10 @@ export function TradeCandlestickChart({
       },
       timeScale: {
         borderColor: grid,
+        timeVisible: true,
+        secondsVisible: false,
         barSpacing: 9,
-        minBarSpacing: 4,
+        minBarSpacing: 1,
         rightOffset: 8,
         fixLeftEdge: false,
         fixRightEdge: false,
@@ -131,10 +141,18 @@ export function TradeCandlestickChart({
       autoSize: true,
     });
 
-    const series = chart.addSeries(CandlestickSeries, {
+    const series = line ? chart.addSeries(LineSeries, {
+      color: up,
+      lineWidth: 2,
+      lastValueVisible: false,
+      priceLineVisible: false,
+      priceFormat: priceFormatForCandles(dataRef.current),
+    }) : chart.addSeries(CandlestickSeries, {
       upColor: up,
       downColor: down,
       borderVisible: false,
+      lastValueVisible: false,
+      priceLineVisible: false,
       wickUpColor: up,
       wickDownColor: down,
       priceFormat: priceFormatForCandles(dataRef.current),
@@ -153,19 +171,19 @@ export function TradeCandlestickChart({
     });
 
     const onMove = (param: MouseEventParams<Time>) => {
-      const bar = param.seriesData.get(series);
-      if (!bar || !('open' in bar)) {
-        legendRef.current?.(null);
-        return;
-      }
-      legendRef.current?.({
-        open: bar.open,
-        high: bar.high,
-        low: bar.low,
-        close: bar.close,
-      });
+      const candle = dataRef.current?.find(row => row.time === param.time);
+      legendRef.current?.(candle ?? null);
     };
     chart.subscribeCrosshairMove(onMove);
+    let frame = 0;
+    const checkBuffer = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const range = chart.timeScale().getVisibleLogicalRange();
+        if (range && needsChartHistory(range.from, range.to)) loadOlderRef.current?.();
+      });
+    };
+    chart.timeScale().subscribeVisibleLogicalRangeChange(checkBuffer);
 
     seriesRef.current = series;
     volumeRef.current = volume;
@@ -173,6 +191,8 @@ export function TradeCandlestickChart({
     paintSeries(chart, series, volume, dataRef.current, colorsRef.current, priceLineRef);
 
     return () => {
+      cancelAnimationFrame(frame);
+      chart.timeScale().unsubscribeVisibleLogicalRangeChange(checkBuffer);
       chart.unsubscribeCrosshairMove(onMove);
       chart.remove();
       seriesRef.current = null;
@@ -180,7 +200,7 @@ export function TradeCandlestickChart({
       chartRef.current = null;
       priceLineRef.current = null;
     };
-  }, [resolvedTheme]);
+  }, [resolvedTheme, line]);
 
   useEffect(() => {
     const series = seriesRef.current;
@@ -216,7 +236,7 @@ export function TradeCandlestickChart({
       <span className="sr-only">{ariaLabel}</span>
       <div
         ref={containerRef}
-        className="h-full min-h-[200px] w-full [&_a[href*='tradingview']]:hidden"
+        className="h-full min-h-0 w-full [&_a[href*='tradingview']]:hidden"
       />
       {overlay}
     </div>
@@ -225,12 +245,15 @@ export function TradeCandlestickChart({
 
 function paintSeries(
   chart: IChartApi,
-  series: ISeriesApi<'Candlestick'>,
+  series: ISeriesApi<'Candlestick'> | ISeriesApi<'Line'>,
   volume: ISeriesApi<'Histogram'>,
   data: CandlestickData[] | null,
   colors: { up: string; down: string },
   priceLineRef: { current: IPriceLine | null }
 ) {
+  const scale = chart.timeScale();
+  const range = scale.getVisibleLogicalRange();
+  const priorFirst = series.dataByIndex(0)?.time;
   if (priceLineRef.current) {
     series.removePriceLine(priceLineRef.current);
     priceLineRef.current = null;
@@ -242,7 +265,11 @@ function paintSeries(
     return;
   }
 
-  series.setData(data);
+  if (series.seriesType() === 'Line') {
+    (series as ISeriesApi<'Line'>).setData(data.map(({ time, close }) => ({ time, value: close })));
+  } else {
+    (series as ISeriesApi<'Candlestick'>).setData(data);
+  }
   const upVol = hexAlpha(colors.up, 0.45);
   const downVol = hexAlpha(colors.down, 0.4);
   const bars = data
@@ -267,6 +294,16 @@ function paintSeries(
     axisLabelVisible: true,
     title: '',
   });
+
+  // Keep the same timestamps on screen as older bars shift the logical indices.
+  // Let the chart follow live updates normally when no bars were prepended.
+  if (priorFirst != null && range) {
+    const offset = scale.timeToIndex(priorFirst);
+    if (offset != null) {
+      if (offset > 0) scale.setVisibleLogicalRange({ from: range.from + offset, to: range.to + offset });
+      return;
+    }
+  }
 
   // A handful of prints stretched edge-to-edge read as solid blocks. Keep a
   // normal candle width and park the latest print on the right.

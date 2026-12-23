@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useNetwork } from '@/lib/network-provider';
@@ -255,32 +257,38 @@ export function LandingLifecycle() {
   const [previewKey, setPreviewKey] = useState<string | null>(null);
   const showPreview = previewKey === key;
   return (
-    <section id="how-it-works" className="scroll-mt-16 px-5 py-24 sm:px-8 sm:py-32 lg:py-44">
-      <div className="mx-auto grid max-w-[78rem] items-center gap-5 lg:grid-cols-2 lg:gap-10">
+    <section id="social-proof" className="landing-section scroll-mt-16 border-b border-border px-5 sm:px-8">
+      <div className="mx-auto grid max-w-[78rem] items-center gap-10 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:gap-16 xl:gap-24">
         <div>
           <p className="text-xs font-bold uppercase tracking-[.18em] text-primary">Social Proof Tokens</p>
-          <h2 className="mt-2 text-4xl font-bold tracking-tight sm:text-5xl">How tokens launch</h2>
-          <ol className="mt-4 max-w-md divide-y divide-border">
+          <h2 className="mt-4 text-4xl font-bold tracking-tight sm:text-5xl">How tokens launch</h2>
+          <p className="mt-5 max-w-md leading-7 text-muted-foreground">
+            Each Social Proof Token is tied to a creator’s profile or a single post.
+          </p>
+          <ol className="mt-6 max-w-md divide-y divide-border">
             {[
               ['Reserve', 'Reservations earn no trading gains. You can withdraw before launch.'],
               ['Launch', 'Hitting the target lets the owner launch. Trading starts only when they do.'],
               ['Trade', 'Price stays flat up to launch supply. Above it, prices rise on a quadratic curve.'],
             ].map(([title, copy], i) => (
-              <li key={title} className="flex gap-3 py-2">
+              <li key={title} className="flex gap-4 py-4">
                 <span className="text-primary">0{i + 1}</span>
                 <div>
                   <h3 className="font-bold">{title}</h3>
-                  <p className="mt-1 text-sm leading-5 text-muted-foreground">{copy}</p>
+                  <p className="mt-1.5 text-sm leading-6 text-muted-foreground">{copy}</p>
                 </div>
               </li>
             ))}
           </ol>
+          <Link href="/trade/spt" className="mt-6 inline-block font-medium text-foreground/80 transition-colors hover:text-primary">
+            Explore Social Proof Tokens →
+          </Link>
         </div>
-        <div className="min-w-0 rounded-3xl border border-foreground/10 bg-foreground/[.035] p-4 sm:p-5">
+        <div className="min-w-0 rounded-3xl border border-foreground/10 bg-foreground/[.035] p-4 sm:p-7 lg:order-first">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs text-muted-foreground">{NETWORK_LABELS[currentNetwork]}</p>
-              <h3 className="text-xl font-bold">Bonding curve</h3>
+              <h3 className="text-xl font-bold">Token pricing</h3>
             </div>
             <div className="flex rounded-full border border-border p-1">
               {(['Post', 'Profile'] as const).map((k) => (
@@ -289,7 +297,7 @@ export function LandingLifecycle() {
                   type="button"
                   aria-pressed={displayed === k}
                   onClick={() => setType(k)}
-                  className="rounded-full px-3 py-1 text-sm font-bold aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                  className="rounded-full px-3 py-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground aria-pressed:bg-primary/10 aria-pressed:text-primary"
                 >
                   {k}
                 </button>
