@@ -333,19 +333,19 @@ export function TradeTopNav({
       )}
     >
       <div className="w-full px-3 sm:px-4 xl:px-5">
-        {/* Mobile: brand and account above search and market tabs */}
+        {/* Mobile: brand, search and account above full-width market tabs */}
         <div className="flex flex-col min-[832px]:hidden">
           <div className="flex h-16 items-center justify-between gap-2">
             <TradeNavBrand mounted={mounted} logoSrc={logoSrc} compact={loggedIn} />
-            <TradeNavAuthActions {...authProps} />
-          </div>
-          <div className="flex items-center gap-2 pb-3">
             {onOpenTradeSearch && (
               <TradeSpotlightSearchTrigger
                 onClick={onOpenTradeSearch}
-                className="w-10 shrink-0 justify-center px-0 [&>span]:hidden"
+                className="ml-auto w-10 shrink-0 justify-center px-0 [&>span]:hidden"
               />
             )}
+            <TradeNavAuthActions {...authProps} />
+          </div>
+          <div className="pb-3">
             <TradeNavSegmentTabs
               segment={segment}
               onSegmentChange={setSegment}

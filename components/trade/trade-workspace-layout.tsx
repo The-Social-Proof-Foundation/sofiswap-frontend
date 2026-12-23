@@ -750,7 +750,7 @@ export function TradeWorkspaceLayout({
         aria-label="Trading workspace"
       >
         {/* Mobile stack: chart (capped) → order book → swap → activity; parent scrolls. */}
-        <div className="flex h-[min(38vh,20rem)] min-h-[17rem] max-h-[24rem] shrink-0 flex-col overflow-hidden border-b border-trade-shell">
+        <div className="flex h-[clamp(25rem,55svh,36rem)] shrink-0 flex-col overflow-hidden border-b border-trade-shell">
           {chart(null)}
         </div>
         <div className="flex h-[min(28vh,16rem)] min-h-[14rem] max-h-[18.5rem] shrink-0 flex-col overflow-hidden">

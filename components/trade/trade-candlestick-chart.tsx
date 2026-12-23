@@ -138,6 +138,7 @@ export function TradeCandlestickChart({
         vertLine: { color: fg, width: 1, style: LineStyle.Dashed, labelBackgroundColor: isDark ? '#1a1c1b' : '#2c302e' },
         horzLine: { color: fg, width: 1, style: LineStyle.Dashed, labelBackgroundColor: isDark ? '#1a1c1b' : '#2c302e' },
       },
+      handleScroll: { vertTouchDrag: false },
       autoSize: true,
     });
 

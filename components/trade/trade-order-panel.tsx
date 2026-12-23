@@ -357,7 +357,7 @@ export function TradeOrderPanel({
             variant="outline"
             size="sm"
             disabled={pct !== 0 && pctDisabled}
-            className="h-8 rounded-md border-trade-shell bg-transparent px-0 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
+            className="h-10 lg:h-8 rounded-md border-trade-shell bg-transparent px-0 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
             onClick={() => (pct === 0 ? setAmount('') : applyPercent(pct))}
           >
             {pct === 100 ? 'Max' : `${pct}%`}

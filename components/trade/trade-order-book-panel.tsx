@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import {
   createOrderPriceFormat,
   isUsdQuoteSymbol,
+  withCurrency,
   formatChangePercent,
   formatOrderBookAmount,
   formatUsdQuotePrice,
@@ -360,7 +361,7 @@ export function TradeOrderBookPanel({
         <div
           role="rowgroup"
           aria-label="Ask orders"
-          className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overflow-x-hidden overscroll-y-contain"
+          className="flex min-h-0 flex-1 flex-col-reverse overflow-y-auto overflow-x-hidden lg:overscroll-y-contain"
         >
           {askRows.map((row, i) => {
             const included = scrub?.side === 'ask' && i <= scrub.index;
@@ -393,13 +394,8 @@ export function TradeOrderBookPanel({
           className="flex shrink-0 items-baseline justify-between gap-2 border-y border-black/10 bg-black/[0.03] px-2 py-1.5 dark:border-white/5 dark:bg-black/10"
           role="status"
         >
-          <span
-            className={cn(
-              'text-sm font-semibold tabular-nums',
-              changeFraction != null && changeFraction < 0 ? tradeDownTextClass : tradeUpTextClass
-            )}
-          >
-            {mid != null && Number.isFinite(mid) ? priceFormat.format(mid) : '—'}
+          <span className="text-sm font-semibold tabular-nums text-foreground dark:text-white">
+            {mid != null && Number.isFinite(mid) ? withCurrency(priceFormat.format(mid), quoteSymbol) : '—'}
           </span>
           <span
             className="text-[11px] tabular-nums text-muted-foreground"
@@ -411,7 +407,7 @@ export function TradeOrderBookPanel({
         <div
           role="rowgroup"
           aria-label="Bid orders"
-          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain"
+          className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden lg:overscroll-y-contain"
         >
           {bidRows.map((row, i) => {
             const included = scrub?.side === 'bid' && i <= scrub.index;

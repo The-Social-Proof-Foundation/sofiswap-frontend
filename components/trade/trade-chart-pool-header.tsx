@@ -109,7 +109,7 @@ export function TradeChartPoolHeader({
   return (
     <div
       className={cn(
-        'flex min-h-[56px] items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 [&>*]:shrink-0',
+        'flex min-h-[56px] items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
         className
       )}
     >
@@ -128,7 +128,7 @@ export function TradeChartPoolHeader({
           onPoolPickerOpen ? `Open market search. Current market: ${pairLabel}.` : undefined
         }
         className={cn(
-          'flex min-w-0 items-center justify-center gap-2 self-stretch border-r border-trade-shell px-3 text-left transition-colors sm:px-4',
+          'flex min-w-0 items-center justify-center gap-2 self-stretch max-lg:h-12 max-lg:border-r-0 max-sm:gap-1 max-sm:px-2 border-r border-trade-shell px-3 text-left transition-colors sm:px-4',
           onPoolPickerOpen && [
             'cursor-pointer',
             'hover:bg-foreground/[.07]',
@@ -143,41 +143,43 @@ export function TradeChartPoolHeader({
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
       </div>
 
-      <div className="text-[18px] font-medium leading-none tabular-nums text-foreground dark:text-white">
+      <div className="text-[18px] max-lg:pr-3 max-sm:text-base font-medium leading-none tabular-nums text-foreground dark:text-white">
         <span className="sr-only">Price </span>
         {withCurrency(priceLabel, quote)}
       </div>
 
-      <MarketStat label="24H Change">
-        {pct == null ? (
-          '—'
-        ) : (
-          <span className={cn(changeTone === 'up' && tradeUpTextClass, changeTone === 'down' && tradeDownTextClass)}>
-            {dollarChange == null
-              ? '—'
-              : dollarChange === 0
-                ? withCurrency('0.00', quote)
-                : withCurrency(formatSignedPrice(dollarChange), quote)}
-            <span className="ml-1.5">{`${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`}</span>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-trade-shell px-3 py-2 max-sm:[&>div>div]:text-[11px] lg:contents">
+        <MarketStat label="24H Change">
+          {pct == null ? (
+            '—'
+          ) : (
+            <span className={cn(changeTone === 'up' && tradeUpTextClass, changeTone === 'down' && tradeDownTextClass)}>
+              <span className="hidden sm:inline">{dollarChange == null
+                ? '—'
+                : dollarChange === 0
+                  ? withCurrency('0.00', quote)
+                  : withCurrency(formatSignedPrice(dollarChange), quote)}</span>
+              <span className="sm:ml-1.5">{`${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`}</span>
+            </span>
+          )}
+        </MarketStat>
+
+        <MarketStat label="24H Volume">
+          {quoteVolume != null && Number.isFinite(quoteVolume) && quoteVolume > 0
+            ? withCurrency(formatCompactQuote(quoteVolume), quote)
+            : '—'}
+        </MarketStat>
+
+        <MarketStat label="Bid / Ask">
+          <span className={tradeUpTextClass}>
+            {bestBid != null && bestBid > 0 ? withCurrency(formatTickerPrice(bestBid), quote) : '—'}
           </span>
-        )}
-      </MarketStat>
-
-      <MarketStat label="24H Volume">
-        {quoteVolume != null && Number.isFinite(quoteVolume) && quoteVolume > 0
-          ? withCurrency(formatCompactQuote(quoteVolume), quote)
-          : '—'}
-      </MarketStat>
-
-      <MarketStat label="Bid / Ask">
-        <span className={tradeUpTextClass}>
-          {bestBid != null && bestBid > 0 ? withCurrency(formatTickerPrice(bestBid), quote) : '—'}
-        </span>
-        <span className="mx-1 text-muted-foreground">/</span>
-        <span className={tradeDownTextClass}>
-          {bestAsk != null && bestAsk > 0 ? withCurrency(formatTickerPrice(bestAsk), quote) : '—'}
-        </span>
-      </MarketStat>
+          <span className="mx-1 text-muted-foreground">/</span>
+          <span className={tradeDownTextClass}>
+            {bestAsk != null && bestAsk > 0 ? withCurrency(formatTickerPrice(bestAsk), quote) : '—'}
+          </span>
+        </MarketStat>
+      </div>
 
       {poolOnchainMeta.data && !poolOnchainMeta.error ? (
         <p className="ml-auto hidden truncate text-[11px] tabular-nums text-muted-foreground xl:block">

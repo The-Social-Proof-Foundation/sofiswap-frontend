@@ -225,14 +225,14 @@ function TradeChartWorkspace({
         {bookToggle}
       </div>
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-b border-trade-shell">
-        <div className="flex max-w-full items-stretch overflow-x-auto">
+        <div className="flex max-w-full items-stretch overflow-x-auto max-lg:w-full">
           {OHLCV_INTERVALS.map((iv) => (
             <button
               key={iv}
               type="button"
               onClick={() => setChartInterval(iv)}
               className={cn(
-                'h-9 shrink-0 px-2 text-xs font-medium tabular-nums transition-colors',
+                'h-10 shrink-0 grow px-1 text-xs lg:h-9 lg:grow-0 lg:px-2 font-medium tabular-nums transition-colors',
                 iv === chartInterval
                   ? 'bg-primary/10 text-primary'
                   : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
@@ -247,15 +247,15 @@ function TradeChartWorkspace({
             onClick={() => setLine((value) => !value)}
             aria-label={line ? 'Show candlestick chart' : 'Show line chart'}
             title={line ? 'Show candlestick chart' : 'Show line chart'}
-            className="grid h-9 w-9 shrink-0 place-items-center border-l border-trade-shell text-muted-foreground hover:bg-muted/50 hover:text-foreground"
+            className="grid h-10 w-10 lg:h-9 lg:w-9 shrink-0 place-items-center border-l border-trade-shell text-muted-foreground hover:bg-muted/50 hover:text-foreground"
           >
             {line ? <ChartCandlestick size={16} /> : <ChartLine size={16} />}
           </button>
         </div>
         {legend && (
-          <div className="ml-auto flex min-h-8 max-w-full items-center gap-2 overflow-x-auto px-3 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
+          <div className="ml-auto flex min-h-[32px] max-w-full items-center gap-2 overflow-x-auto px-3 max-lg:w-full max-lg:flex-wrap max-lg:justify-between max-lg:gap-x-1 max-lg:gap-y-1 max-lg:py-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
             {usePricing && <span title="Reference prices from DripDrop. Volume reflects SofiSwap only.">Reference</span>}
-            <span>{INTERVAL_LABEL[chartInterval]}</span>
+            <span className="max-sm:hidden">{INTERVAL_LABEL[chartInterval]}</span>
             {([
               ['O', legend.open],
               ['H', legend.high],
