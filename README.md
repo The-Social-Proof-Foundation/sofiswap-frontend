@@ -2,6 +2,10 @@
 
 Next.js exchange frontend for MySocial native orderbook markets and profile/post Social Proof Tokens.
 
+## Local sign-in
+
+Run `npm run dev` and open http://localhost:3001/trade. The MySocial testnet client requires the exact callback `http://localhost:3001/auth/callback`. If a previous session saved localnet and your local node is offline, choose Switch to testnet and retry Get started.
+
 ## Local checks
 
 Use npm with the committed `package-lock.json`. The project currently depends on the sibling MySocial SDK workspace; see the `file:` dependencies in `package.json`.

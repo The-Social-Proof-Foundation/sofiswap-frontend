@@ -17,5 +17,5 @@
     "dist",
     "build"
   ],
-  "exec": "next dev"
+  "exec": "next dev -p 3001"
 } 

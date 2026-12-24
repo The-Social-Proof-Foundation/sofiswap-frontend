@@ -19,6 +19,7 @@ import { TradeUserTradeHistoryTable } from '@/components/trade/trade-user-trade-
 import { Tabs, type UnderlineTabItem } from '@/components/ui/tabs';
 import { useAccountOpenOrders } from '@/hooks/useAccountOpenOrders';
 import { useAccountTradeHistory } from '@/hooks/useAccountTradeHistory';
+import { useTradeSignIn } from '@/hooks/useTradeSignIn';
 import { useMySocialAuth } from '@/hooks/useMySocialAuth';
 import { usePoolBalanceManagerBalances } from '@/hooks/usePoolBalanceManagerBalances';
 import { usePoolOnchainMeta } from '@/hooks/usePoolOnchainMeta';
@@ -200,9 +201,7 @@ function OpenTradesSection({
     ];
   }, [tradeHistoryCount, myTradesCount]);
 
-  const onGetStarted = useCallback(() => {
-    void signIn('none');
-  }, [signIn]);
+  const onGetStarted = useTradeSignIn(signIn);
 
   /** Sign-in CTA only for guests; hide while auth is still resolving to avoid flashing the wrong state. */
   const showSignInOnEmpty = !authLoading && !isAuthenticated;

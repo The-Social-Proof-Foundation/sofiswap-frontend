@@ -203,14 +203,16 @@ function failSignIn(err: unknown): never {
 
 /** Desktop popup sign-in. Resolves once the session is stored. */
 export async function signInWithZkLoginPopup(provider: ZkSignInProvider = 'none'): Promise<void> {
-  const { url, nonce, state, authOrigin } = await authUrl(provider, 'popup')
-  // Lets /auth/callback relay this popup's result if postMessage is unavailable, and only this one.
+  // Open during the click, before fetching the epoch consumes browser activation.
+  const popup = window.open('about:blank', '_blank', 'width=420,height=720')
+  if (!popup) throw new PopupBlockedError()
+  const { url, nonce, state, authOrigin } = await authUrl(provider, 'popup').catch((error) => {
+    popup.close()
+    throw error
+  })
+  if (popup.closed) throw new Error('Sign-in was cancelled.')
   markPopupIntent()
-  const popup = window.open(url, 'mysocial-auth', 'width=420,height=720')
-  if (!popup) {
-    clearPopupIntent()
-    throw new PopupBlockedError()
-  }
+  popup.location.replace(url)
   const expectedOrigin = new URL(authOrigin).origin
   const channel =
     typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(MYSOCIAL_AUTH_BROADCAST_CHANNEL) : null

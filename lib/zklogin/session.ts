@@ -241,14 +241,15 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000
 const DEFAULT_MAX_EPOCH_DELTA = 30
 
 const CLOCK_CACHE_MS = 60_000
-let cachedClock: (ChainClock & { at: number }) | null = null
+let cachedClock: (ChainClock & { at: number; network: ReturnType<typeof getCurrentNetwork> }) | null = null
 
 async function chainClock(): Promise<ChainClock> {
-  if (cachedClock && Date.now() - cachedClock.at < CLOCK_CACHE_MS) {
-    const { at: _at, ...clock } = cachedClock
+  const network = getCurrentNetwork()
+  if (cachedClock?.network === network && Date.now() - cachedClock.at < CLOCK_CACHE_MS) {
+    const { at: _at, network: _network, ...clock } = cachedClock
     return clock
   }
-  const rpc = new MySoJsonRpcClient({ url: '/api/fullnode', network: getCurrentNetwork() })
+  const rpc = new MySoJsonRpcClient({ url: `/api/fullnode?network=${network}`, network })
   const state = await rpc.getLatestMySoSystemState()
   const epoch = Number(state.epoch)
   const duration = Number(state.epochDurationMs)
@@ -260,7 +261,7 @@ async function chainClock(): Promise<ChainClock> {
     epochDurationMs: Number.isFinite(duration) && duration > 0 ? duration : 86_400_000,
     maxEpochDelta: Number.isFinite(delta) && delta > 0 ? delta : null,
   }
-  cachedClock = { ...clock, at: Date.now() }
+  cachedClock = { ...clock, network, at: Date.now() }
   return clock
 }
 
@@ -287,6 +288,8 @@ export function zkLoginProofExpiredOnChain(
   return epoch >= maxEpoch || proofExceedsChainCap(epoch, maxEpoch, maxEpochDelta)
 }
 
+export class LoginNetworkError extends Error {}
+
 export async function beginZkLogin(): Promise<{ nonce: string; state: string }> {
   setZkLoginProofRecovered(false)
   const ephemeral = new Ed25519Keypair()
@@ -295,7 +298,7 @@ export async function beginZkLogin(): Promise<{ nonce: string; state: string }> 
   try {
     clock = await chainClock()
   } catch {
-    throw new Error('Could not reach the MySocial network. Try again in a moment.')
+    throw new LoginNetworkError(`Could not reach MySocial ${getCurrentNetwork()}.`)
   }
   const maxEpoch = clock.epoch + horizonEpochs(clock.epochDurationMs, clock.maxEpochDelta)
   const nonce = generateNonce(ephemeral.getPublicKey(), maxEpoch, randomness)

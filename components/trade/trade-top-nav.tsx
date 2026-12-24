@@ -1,10 +1,9 @@
 'use client';
 
-import { toast } from 'sonner';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { TradeNavFundsBar } from '@/components/trade/trade-nav-funds-bar';
 import { TradeNavProfileMenu } from '@/components/trade/trade-nav-profile-menu';
@@ -14,11 +13,11 @@ import {
   SlidingSegmentTabs,
   type SlidingSegmentItem,
 } from '@/components/ui/sliding-segment-tabs';
-import { useGraphqlProfileOverviewSWR } from '@/hooks/useGraphqlProfileOverviewSWR';
+import { useTradeSignIn } from '@/hooks/useTradeSignIn';
 import { useMySocialAuth } from '@/hooks/useMySocialAuth';
-import type { ProfilePortfolioOverviewProfile } from '@/lib/graphql/profile-portfolio-overview';
+import { fetchAccountMenuProfile, type AccountMenuProfile } from '@/lib/graphql/profile-portfolio-overview';
 import { useNetwork } from '@/lib/network-provider';
-import { useSofiSwapPlatformConfig } from '@/hooks/useSofiSwapPlatformConfig';
+import { usePolledResource } from '@/hooks/usePolledResource';
 import {
   readTradeNavSegment,
   tradeNavSegmentStorageKey,
@@ -174,7 +173,7 @@ function TradeNavAuthActions({
   rateLimited: boolean;
   onSignIn: () => void;
   signOut: () => void;
-  profile: ProfilePortfolioOverviewProfile | null | undefined;
+  profile: AccountMenuProfile | null | undefined;
   poolName?: string;
 }) {
   const wallet = displayAddress?.trim() ?? '';
@@ -246,13 +245,15 @@ export function TradeTopNav({
   } = useMySocialAuth();
 
   const { currentNetwork } = useNetwork();
-  const { config: platformConfig } = useSofiSwapPlatformConfig(currentNetwork);
-  const platformId = platformConfig?.platformGraphqlId ?? null;
-  const profileQueryAddress = isAuthenticated && !authLoading ? displayAddress : null;
-  const { data: profileOverview } = useGraphqlProfileOverviewSWR(
-    profileQueryAddress,
-    platformId,
-    currentNetwork
+  const address = isAuthenticated && !authLoading ? displayAddress : null;
+  const loadProfile = useCallback(
+    () => address ? fetchAccountMenuProfile(address, currentNetwork) : Promise.resolve(null),
+    [address, currentNetwork]
+  );
+  const { data: profile } = usePolledResource(
+    address ? `profile:${currentNetwork}:${address}` : null,
+    loadProfile,
+    60_000
   );
 
   const [mounted, setMounted] = useState(false);
@@ -304,11 +305,7 @@ export function TradeTopNav({
     writeTradeNavSegment(key, next);
   };
 
-  const onSignIn = () => {
-    void signIn('none').catch(() => {
-      toast.error('Could not start sign-in. Check your connection and try again.');
-    });
-  };
+  const onSignIn = useTradeSignIn(signIn);
 
   const authProps = {
     isConfigured,
@@ -319,7 +316,7 @@ export function TradeTopNav({
     rateLimited,
     onSignIn,
     signOut,
-    profile: profileOverview?.profile,
+    profile,
     poolName,
   };
 

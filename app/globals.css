@@ -348,3 +348,23 @@
     -webkit-mask-repeat: no-repeat;
   }
 }
+/* Drawer widths change the space available to the chart independently of the viewport. */
+@media (min-width: 1024px) {
+  @container (max-width: 900px) {
+    .pool-summary {
+      flex-wrap: wrap;
+      row-gap: 0;
+      padding-right: 0;
+    }
+    .pool-summary > [role="button"] {
+      min-height: 55px;
+    }
+    .pool-summary > dl {
+      margin-right: 12px;
+    }
+    .pool-summary > .pool-stats {
+      display: flex;
+      order: 1;
+    }
+  }
+}

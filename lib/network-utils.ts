@@ -41,7 +41,7 @@ const DEFAULT_TESTNET_GRAPHQL =
 const DEFAULT_LOCALNET_GRAPHQL = 'http://127.0.0.1:9125/graphql';
 
 const DEFAULT_MAINNET_RPC = 'http://fullnode.mainnet.mysocial.network:9000';
-const DEFAULT_TESTNET_RPC = 'http://fullnode.testnet.mysocial.network:9000';
+const DEFAULT_TESTNET_RPC = 'https://fullnode.testnet.mysocial.network';
 const DEFAULT_LOCALNET_RPC = 'http://127.0.0.1:9000';
 
 /**
@@ -113,7 +113,7 @@ export function getFullnodeJsonRpcUrl(network: NetworkType): string {
 
 /** gRPC-web base URL for `MySoGrpcClient` from `@socialproof/myso/grpc` (HTTPS :443 on hosted networks). */
 const DEFAULT_MAINNET_GRPC = 'http://fullnode.mainnet.mysocial.network:9000';
-const DEFAULT_TESTNET_GRPC = 'http://fullnode.testnet.mysocial.network:9000';
+const DEFAULT_TESTNET_GRPC = 'https://fullnode.testnet.mysocial.network';
 const DEFAULT_LOCALNET_GRPC = 'http://127.0.0.1:9000';
 
 /**

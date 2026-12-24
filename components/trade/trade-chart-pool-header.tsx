@@ -52,9 +52,9 @@ function MarketStat({
   children: ReactNode;
 }) {
   return (
-    <div className="min-w-0">
+    <div className="shrink-0">
       <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-1 truncate text-[13px] font-medium tabular-nums leading-none text-foreground">
+      <div className="mt-1 text-[13px] font-medium tabular-nums leading-none text-foreground">
         {children}
       </div>
     </div>
@@ -109,7 +109,7 @@ export function TradeChartPoolHeader({
   return (
     <div
       className={cn(
-        'flex min-h-[56px] items-center gap-5 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
+        'pool-summary flex min-h-[56px] items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
         className
       )}
     >
@@ -148,7 +148,7 @@ export function TradeChartPoolHeader({
         {withCurrency(priceLabel, quote)}
       </div>
 
-      <div className="flex w-full flex-wrap items-center justify-between gap-2 border-t border-trade-shell px-3 py-2 max-sm:[&>div>div]:text-[11px] lg:contents">
+      <div className="pool-stats flex w-full flex-wrap items-center justify-between gap-2 border-t border-trade-shell px-3 py-2 max-sm:[&>div>div]:text-[11px] lg:contents">
         <MarketStat label="24H Change">
           {pct == null ? (
             '—'
@@ -182,11 +182,14 @@ export function TradeChartPoolHeader({
       </div>
 
       {poolOnchainMeta.data && !poolOnchainMeta.error ? (
-        <p className="ml-auto hidden truncate text-[11px] tabular-nums text-muted-foreground xl:block">
-          Tick {poolOnchainMeta.data.bookParams.tickSize.toPrecision(4)} Min{' '}
-          {poolOnchainMeta.data.bookParams.minSize.toPrecision(4)} Taker{' '}
-          {(poolOnchainMeta.data.tradeParams.takerFee * 100).toFixed(3)}%
-        </p>
+        <dl className="ml-auto hidden grid-cols-[auto_auto] gap-x-2 text-[11px] leading-[15px] tabular-nums text-muted-foreground xl:grid">
+          <dt>Tick</dt>
+          <dd className="text-right">{poolOnchainMeta.data.bookParams.tickSize.toPrecision(4)}</dd>
+          <dt>Min</dt>
+          <dd className="text-right">{poolOnchainMeta.data.bookParams.minSize.toPrecision(4)}</dd>
+          <dt>Taker</dt>
+          <dd className="text-right">{(poolOnchainMeta.data.tradeParams.takerFee * 100).toFixed(3)}%</dd>
+        </dl>
       ) : null}
     </div>
   );

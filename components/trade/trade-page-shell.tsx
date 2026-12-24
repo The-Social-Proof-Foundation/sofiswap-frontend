@@ -241,7 +241,7 @@ function TradeChartWorkspace({
       ref={chartContainerRef}
       className={cn('flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden', tradeChartWellClass)}
     >
-      <div className="flex shrink-0">
+      <div className="flex shrink-0 [container-type:inline-size]">
         <TradeChartPoolHeader
           className="min-w-0 flex-1"
           poolName={poolName}
