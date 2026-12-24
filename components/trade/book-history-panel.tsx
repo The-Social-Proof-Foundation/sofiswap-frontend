@@ -2,7 +2,7 @@
 
 import { useHistoryRows } from '@/hooks/useHistoryRows';
 
-import { ArrowDown, ArrowUp } from 'lucide-react';
+import { ArrowDown, ArrowUp, ListOrdered } from 'lucide-react';
 import { useCallback } from 'react';
 import { useAdaptiveTradePollMs } from '@/hooks/useAdaptiveTradePollMs';
 import { usePolledResource } from '@/hooks/usePolledResource';
@@ -52,6 +52,7 @@ export function BookHistoryPanel({
                 : 'No indexed order updates yet'
           }
           message=""
+          icon={error || isLoading ? undefined : ListOrdered}
           onRetry={error ? revalidate : undefined}
         />
       </TradePanelCenteredStateFrame>

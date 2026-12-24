@@ -1,11 +1,11 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowRight, FileText, UserRound } from 'lucide-react';
+import { ChevronLeft, ChevronRight, FileText, UserRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Tabs, type UnderlineTabItem } from '@/components/ui/tabs';
-import { SptPortfolioPanel } from '@/components/trade/spt-portfolio-panel';
 import { useMySocialAuth } from '@/hooks/useMySocialAuth';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { useSptPortfolio } from '@/hooks/useSptPortfolio';
@@ -16,35 +16,49 @@ import { postDirectoryThumbUrl, profileDirectoryThumbUrl } from '@/lib/spt/media
 import { sptOwnedSubjectKeys, sptSubjectKey } from '@/lib/spt/owned-positions';
 import { tradeSptPath, tradeSptPostPath } from '@/lib/trade-route-path';
 import { cn } from '@/lib/utils';
+import { profileRingLayout, SptAvatarRing } from '@/components/trade/spt-avatar-ring';
 
 function short(value: string) { return value.length > 19 ? `${value.slice(0, 8)}…${value.slice(-8)}` : value; }
 
+/** Avatar inside its Social Proof Token ring: the ring fills with the reservation progress. */
 function DirectoryThumb({
   kind,
   src,
   alt,
+  reserved,
 }: {
   kind: 'profile' | 'post';
   src: string | null;
   alt: string;
+  /** Reservation fill, 0–100. Live (trading) tokens draw a full ring. */
+  reserved: number;
 }) {
-  const shape = kind === 'profile' ? 'rounded-full' : 'rounded-md';
+  const post = kind === 'post';
+  const { stroke, inset } = profileRingLayout(44);
+  const fallback = post ? <FileText className="h-3.5 w-3.5" /> : <UserRound className="h-3.5 w-3.5" />;
   return (
-    <span
-      className={cn(
-        'relative inline-flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden bg-muted text-[11px] font-semibold text-foreground',
-        shape
-      )}
-    >
-      {src ? (
-        // Absolute so a wide photo cannot stretch the row.
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
-      ) : kind === 'profile' ? (
-        <UserRound className="size-3.5" />
+    <span className="relative grid h-11 w-11 shrink-0 place-items-center">
+      {post ? (
+        <span className="relative flex h-9 w-[27px] items-center justify-center overflow-hidden rounded-[3px] bg-muted">
+          {src ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            fallback
+          )}
+        </span>
       ) : (
-        <FileText className="size-3.5" />
+        <span className="absolute flex items-center justify-center overflow-hidden rounded-full border border-border bg-muted" style={{ inset }}>
+          {src ? (
+            // Absolute so a wide photo cannot stretch the row.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={src} alt={alt} className="absolute inset-0 h-full w-full object-cover" />
+          ) : (
+            fallback
+          )}
+        </span>
       )}
+      <SptAvatarRing photo={src} percent={reserved} size={44} stroke={post ? 1.5 : stroke} post={post} />
     </span>
   );
 }
@@ -58,6 +72,7 @@ const DIRECTORY_FILTER_TABS: UnderlineTabItem[] = [
 ];
 
 export function SptMarketDirectory() {
+  const router = useRouter();
   const { currentNetwork } = useNetwork();
   const { displayAddress, isAuthenticated } = useMySocialAuth();
   const [page, setPage] = useState(0);
@@ -79,12 +94,17 @@ export function SptMarketDirectory() {
         : p.socialProofToken?.poolId || p.socialProofToken?.isActive
           ? 'Trading'
           : 'Enabled',
+      reserved: isProfileReservationStage(p)
+        ? reservationFillPercent(p.socialProofToken?.reservationPercentage) ?? 0
+        : p.socialProofToken?.poolId || p.socialProofToken?.isActive
+          ? 100
+          : 0,
       thumbUrl: profileDirectoryThumbUrl(p.profilePhoto),
     }));
     const posts = (data?.posts ?? []).map((p) => ({
       id: p.postId, kind: 'post' as const, title: p.content.replace(/\s+/g, ' ').trim() || 'Untitled post',
       detail: p.ownerProfile?.username ? `@${p.ownerProfile.username}` : p.ownerProfile?.displayName || short(p.owner),
-      href: tradeSptPostPath(p.postId), status: 'Enabled',
+      href: tradeSptPostPath(p.postId), status: 'Enabled', reserved: 0,
       thumbUrl: postDirectoryThumbUrl(p.mediaUrls, p.ownerProfile?.profilePhoto),
     }));
     return [...profiles, ...posts].filter((row) => filter === 'all' || row.kind === filter);
@@ -95,19 +115,8 @@ export function SptMarketDirectory() {
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div><p className="text-xs font-semibold uppercase tracking-widest text-primary">Social markets</p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">Social Proof Tokens</h1>
-            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Explore enabled profile and post tokens. Reserve before launch or trade live tokens. Tokens your signed-in wallet holds appear first. Use the search in the header to find a profile, post, or wallet.</p></div>
-          {isAuthenticated && displayAddress ? <Button asChild variant="outline" className="rounded-full"><Link href={tradeSptPath(displayAddress)}>Manage my profile <ArrowRight className="ml-2 size-4" /></Link></Button> : null}
+            <p className="mt-3 max-w-xl text-sm leading-6 text-muted-foreground">Reserve profile and post tokens before launch, or trade them once live.</p></div>
         </div>
-        {isAuthenticated && displayAddress ? (
-          <SptPortfolioPanel
-            className="mt-8"
-            positions={portfolio.positions}
-            walletTokens={portfolio.walletTokens}
-            isLoading={portfolio.isLoading}
-            error={portfolio.error}
-            onRefresh={portfolio.revalidate}
-          />
-        ) : null}
         <div className="mt-8">
           <Tabs
             tabs={DIRECTORY_FILTER_TABS}
@@ -121,29 +130,86 @@ export function SptMarketDirectory() {
             triggerClassName="px-2 py-1 font-medium"
           />
         </div>
-        <div className="mt-6 divide-y divide-trade-shell border-y border-trade-shell">
+        <div className="mt-6 overflow-hidden rounded-xl border border-trade-shell bg-foreground/[0.03]">
           {error ? <div className="py-12 text-center" role="alert"><p className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={revalidate} className="mt-4">Try again</Button></div>
             : !data && isLoading ? <p className="py-12 text-center text-sm text-muted-foreground" role="status">Loading enabled Social Proof Tokens…</p>
               : rows.length === 0 ? <p className="py-12 text-center text-sm text-muted-foreground">{data?.hasNext ? 'No enabled Social Proof Tokens on this page. Try the next page.' : 'No enabled Social Proof Tokens to show on this page yet.'}</p>
-                : rows.map((row) => {
-                  const owned = ownedKeys.has(sptSubjectKey(row.kind, row.id));
-                  return (
-                  <Link key={`${row.kind}:${row.id}`} href={row.href} className="group flex min-w-0 items-center gap-3 px-2 py-3 transition-colors hover:bg-foreground/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring sm:gap-3">
-                    <DirectoryThumb kind={row.kind} src={row.thumbUrl} alt="" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-[#1c2820] dark:text-[#e8ece9]">{row.title}</span>
-                      <span className="mt-0.5 block truncate text-xs text-muted-foreground">{row.detail} {row.kind === 'profile' ? 'Profile' : 'Post'}</span>
-                    </span>
-                    {owned ? <span className="shrink-0 rounded-full bg-foreground/10 px-2.5 py-1 text-[11px] font-medium text-[#1c2820] dark:text-[#e8ece9]">Owned</span> : null}
-                    <span className="shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground">{row.status}</span>
-                    <ArrowRight className="mr-1 size-3.5 shrink-0 text-muted-foreground" />
-                  </Link>
-                  );
-                })}
-        </div>
-        <div className="mt-5 flex items-center justify-between gap-3 text-xs text-muted-foreground">
-          <span>Page {page + 1}, {rows.length} shown</span>
-          <div className="flex gap-2"><Button variant="outline" size="sm" disabled={page === 0 || isLoading} onClick={() => setPage((n) => n - 1)}>Previous</Button><Button variant="outline" size="sm" disabled={!data?.hasNext || isLoading} onClick={() => setPage((n) => n + 1)}>Next</Button></div>
+                : (
+                  <table className="w-full table-fixed text-sm" aria-label="Social Proof Tokens">
+                    <colgroup>
+                      <col />
+                      <col className="hidden w-28 sm:table-column" />
+                      <col className="w-28" />
+                      <col className="w-10" />
+                    </colgroup>
+                    <thead className="border-b border-trade-shell bg-foreground/[0.05] text-xs text-muted-foreground">
+                      <tr>
+                        <th scope="col" className="px-4 py-2 text-left font-normal">Token</th>
+                        <th scope="col" className="hidden px-4 py-2 text-left font-normal sm:table-cell">Type</th>
+                        <th scope="col" className="whitespace-nowrap px-4 py-2 text-right font-normal">Status</th>
+                        <th scope="col" className="py-2"><span className="sr-only">Open</span></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-trade-shell">
+                      {rows.map((row) => {
+                        const owned = ownedKeys.has(sptSubjectKey(row.kind, row.id));
+                        const percent = /%$/.test(row.status);
+                        return (
+                          <tr
+                            key={`${row.kind}:${row.id}`}
+                            // The whole row opens the token; the name link carries keyboard and screen-reader access.
+                            onClick={() => router.push(row.href)}
+                            className="group cursor-pointer transition-colors hover:bg-foreground/[0.06]"
+                          >
+                            <td className="px-4 py-2.5">
+                              <div className="flex min-w-0 items-center gap-3">
+                                <DirectoryThumb kind={row.kind} src={row.thumbUrl} alt="" reserved={row.reserved} />
+                                <div className="min-w-0">
+                                  <Link
+                                    href={row.href}
+                                    onClick={(e) => e.stopPropagation()}
+                                    className="block truncate font-medium text-[#1c2820] outline-none focus-visible:underline dark:text-[#e8ece9]"
+                                  >
+                                    {row.title}
+                                  </Link>
+                                  <span className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                                    <span className="truncate">{row.detail}</span>
+                                    {owned ? <span className="shrink-0 rounded-full bg-foreground/10 px-2 py-px text-[10px] font-medium text-[#1c2820] dark:text-[#e8ece9]">Owned</span> : null}
+                                  </span>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="hidden px-4 py-2.5 text-muted-foreground sm:table-cell">{row.kind === 'profile' ? 'Profile' : 'Post'}</td>
+                            <td className="px-4 py-2.5 text-right">
+                              <span className={cn('tabular-nums', percent ? 'text-sm font-medium text-foreground' : 'text-[11px] uppercase tracking-wide text-muted-foreground')}>
+                                {row.status}
+                              </span>
+                            </td>
+                            <td className="py-2.5 pr-3">
+                              <ChevronRight className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" aria-hidden />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+          {/* Paging in its own footer row, as MySocial's table footer. */}
+          <div className="flex items-center justify-between gap-3 border-t border-trade-shell bg-foreground/[0.05] px-4 py-2">
+            <span className="text-xs text-muted-foreground">
+              Showing {rows.length} {rows.length === 1 ? 'token' : 'tokens'} - Page {page + 1}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="secondary" disabled={page === 0 || isLoading} onClick={() => setPage((n) => n - 1)} className="h-8 gap-0.5 pl-2.5 pr-3.5 text-xs">
+                <ChevronLeft className="h-4 w-4" aria-hidden />
+                Previous
+              </Button>
+              <Button type="button" variant="secondary" disabled={!data?.hasNext || isLoading} onClick={() => setPage((n) => n + 1)} className="h-8 gap-0.5 pl-3.5 pr-2.5 text-xs">
+                Next
+                <ChevronRight className="h-4 w-4" aria-hidden />
+              </Button>
+            </div>
+          </div>
         </div>
       </div>
     </section>

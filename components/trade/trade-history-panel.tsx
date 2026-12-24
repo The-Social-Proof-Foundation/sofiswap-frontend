@@ -1,5 +1,6 @@
 'use client';
 
+import { History } from 'lucide-react';
 import { MarketPair } from './token-mark';
 import { useHistoryRows } from '@/hooks/useHistoryRows';
 
@@ -76,6 +77,7 @@ export function TradeHistoryPanel({
           <TradePanelCenteredState
             variant="muted"
             headline={busy ? 'Loading trades…' : 'No trades yet'}
+            icon={busy ? undefined : History}
             message={emptyDetail ?? ''}
           />
         </TradePanelCenteredStateFrame>

@@ -366,5 +366,10 @@
       display: flex;
       order: 1;
     }
+    /* Each stat pads itself so the dividers between them reach the row's top and bottom lines. */
+    .pool-summary > .pool-stats > div {
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
   }
 }

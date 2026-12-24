@@ -64,13 +64,17 @@ test('native deposit uses the user gas coin only on the user-paid path; withdraw
   assert.equal(captured!.commands.at(-1)?.$kind, 'TransferObjects');
 });
 
+const GENESIS_DIGEST = '7yFh2n3FPh8vhMtS5spvbq2WxWyjhCcGaqgZfNzMrEYG';
+
 test('sponsored native deposit resolves sender coins, never sponsor gas, and pins the network', async () => {
   const urls: string[] = [];
   mock.method(getMySoJsonRpcClient('testnet'), 'getBalance', async () => ({ totalBalance: '500000', coinObjectCount: 1 }));
   // The submission path reads the epoch and chain id once to pin a Validity window — with a
   // fresh nonce, so each rebuild lands as a new digest — that survives a slow confirmation.
   mock.method(getMySoJsonRpcClient('testnet'), 'getLatestMySoSystemState', async () => ({ epoch: '42', chainIdentifier: 'chain' }));
-  mock.method(getMySoJsonRpcClient('testnet'), 'getChainIdentifier', async () => 'abcd1234');
+  // ValidDuring.chain is the full 32-byte genesis checkpoint digest; the 4-byte chain identifier
+  // ('abcd1234') cannot serialize and used to block every wallet-paid transaction.
+  mock.method(getMySoJsonRpcClient('testnet'), 'getCheckpoint', async () => ({ digest: GENESIS_DIGEST }));
   mock.method(Transaction.prototype, 'build', async function (this: Transaction) { captured = this.getData(); return new Uint8Array([1, 2, 3]); });
   mock.method(signer, 'signTransaction', async () => ({ signature: 'offline-signature', bytes: 'AQID' }));
   mock.method(globalThis, 'fetch', async (url: unknown) => {
@@ -87,7 +91,7 @@ test('sponsored native deposit resolves sender coins, never sponsor gas, and pin
   assert.notEqual(intent?.$Intent?.data.type, 'gas');
   assert.equal(captured!.gasData.owner, id(90));
   const expiration = captured!.expiration as { ValidDuring?: { minEpoch?: string; maxEpoch?: string; chain?: string } } | null;
-  assert.equal(expiration?.ValidDuring?.chain, 'abcd1234');
+  assert.equal(expiration?.ValidDuring?.chain, GENESIS_DIGEST);
   assert.equal(expiration?.ValidDuring?.minEpoch, '42');
   assert.equal(expiration?.ValidDuring?.maxEpoch, '52');
 });

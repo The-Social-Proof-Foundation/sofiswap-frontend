@@ -1,9 +1,10 @@
 'use client';
 
+import { profileRingLayout, SptAvatarRing } from './spt-avatar-ring';
+
 import type { SpotlightItem } from '@sehaj23/react-spotlight-search';
 import { ChevronRight, Search } from 'lucide-react';
-import { useRingGradientFromImage } from '@/hooks/useRingGradientFromImage';
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { assetName, PairLabel, TokenMark } from './token-mark';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -60,34 +61,19 @@ function SearchAvatar({ item, reserved }: { item: SpotlightItem; reserved: numbe
   const symbol = baseSymbol(item);
   const isSpt = item.id.startsWith('spt:') || item.id.startsWith('owned:');
   const post = item.id.includes(':post:') || item.url.includes('/post/');
-  const gradientId = useId().replace(/:/g, '');
-  const { ringGradient } = useRingGradientFromImage(isSpt && reserved ? item.icon : null);
+  if (!isSpt) return <TokenMark symbol={symbol} image={item.icon} className="h-11 w-11" />;
 
-  if (!isSpt) return <TokenMark symbol={symbol} image={item.icon} className="h-10 w-10" />;
-
-  const outline = post
-    ? <rect x="5" y="1" width="30" height="38" rx="8" pathLength={100} />
-    : <circle cx="20" cy="20" r="19" pathLength={100} />;
-
+  const { stroke, inset } = profileRingLayout(44);
   return (
-    <span className="relative grid h-10 w-10 shrink-0 place-items-center" aria-hidden>
-      <TokenMark symbol={symbol} image={item.icon} square={post} className={post ? 'h-8 w-6' : undefined} />
-      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" fill="none" strokeWidth={1.5}>
-        <defs>
-          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop stopColor={ringGradient?.from ?? '#DFFFA8'} />
-            <stop offset="1" stopColor={ringGradient?.to ?? '#9AE19D'} />
-          </linearGradient>
-        </defs>
-        <g className="stroke-muted-foreground/35">{outline}</g>
-        {reserved != null && reserved > 0 && (
-          <g stroke={`url(#${gradientId})`} transform={post ? 'rotate(180 20 20)' : 'rotate(90 20 20)'}
-            className="motion-safe:transition-[stroke-dasharray] motion-safe:duration-300"
-            strokeLinecap="round" strokeDasharray={`${reserved} 100`}>
-            {outline}
-          </g>
-        )}
-      </svg>
+    <span className="relative grid h-11 w-11 shrink-0 place-items-center" aria-hidden>
+      {post ? (
+        <TokenMark symbol={symbol} image={item.icon} square className="h-9 w-[27px] rounded-[3px]" />
+      ) : (
+        <span className="absolute flex" style={{ inset }}>
+          <TokenMark symbol={symbol} image={item.icon} className="h-full w-full border border-border" />
+        </span>
+      )}
+      <SptAvatarRing photo={item.icon} percent={reserved ?? 0} size={44} stroke={post ? 1.5 : stroke} post={post} />
     </span>
   );
 }
@@ -100,7 +86,10 @@ export function TradeMarketSearch({
   onRetry,
   onClose,
   onSelect,
+  anchor,
 }: {
+  /** Viewport point to drop down from (under the pair button). Centered when omitted. */
+  anchor?: { top: number; left: number } | null;
   open: boolean;
   items: SpotlightItem[];
   loading: boolean;
@@ -167,8 +156,34 @@ export function TradeMarketSearch({
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
       <DialogContent
-        overlayClassName="bg-black/60 backdrop-blur-sm"
-        className="trade-overlay top-[6dvh] w-[calc(100%-1.5rem)] max-w-lg translate-y-0 gap-0 overflow-hidden rounded-xl border-trade-shell bg-popover p-0 shadow-2xl sm:top-[12dvh] sm:[&>button]:hidden"
+        overlayClassName={cn('duration-100', anchor ? 'bg-black/20' : 'bg-black/60 backdrop-blur-sm')}
+        className={cn(
+          'trade-overlay w-[calc(100%-1.5rem)] max-w-lg gap-0 duration-100 overflow-hidden rounded-xl border-trade-shell bg-popover p-0 shadow-2xl sm:[&>button]:hidden',
+          anchor
+            ? // Drop down from the anchor: no centering, and only a quick fade (no slide or zoom).
+              'max-w-md translate-x-0 translate-y-0'
+            : 'top-[6dvh] translate-y-0 sm:top-[12dvh]'
+        )}
+        style={
+          anchor
+            ? {
+                // The list fills the space under the button, not past the bottom of the screen.
+                ['--search-list-max' as string]: `max(10rem, calc(100dvh - ${anchor.top}px - 4.5rem))`,
+                // The base dialog slides in from the screen's center and zooms; inline values beat those
+                // classes, so the dropdown only fades in place.
+                ['--tw-enter-translate-x' as string]: '0',
+                ['--tw-enter-translate-y' as string]: '0',
+                ['--tw-enter-scale' as string]: '1',
+                ['--tw-exit-translate-x' as string]: '0',
+                ['--tw-exit-translate-y' as string]: '0',
+                ['--tw-exit-scale' as string]: '1',
+                animationDuration: '90ms',
+                top: anchor.top,
+                // Keep the panel on screen when the button sits near the right edge.
+                left: Math.max(12, Math.min(anchor.left, (typeof window === 'undefined' ? 0 : window.innerWidth) - 448 - 12)),
+              }
+            : undefined
+        }
         aria-label="Search markets"
       >
         <DialogTitle className="sr-only">Search markets</DialogTitle>
@@ -199,7 +214,7 @@ export function TradeMarketSearch({
             aria-autocomplete="list"
             aria-controls="trade-market-search-list"
           />
-          <kbd className="hidden rounded border border-trade-shell px-1.5 py-0.5 font-sans text-[11px] text-muted-foreground sm:inline">
+          <kbd className="hidden h-6 w-8 shrink-0 place-items-center rounded border border-trade-shell bg-foreground/[0.06] font-sans text-[11px] leading-none text-muted-foreground sm:grid">
             esc
           </kbd>
         </div>
@@ -209,7 +224,10 @@ export function TradeMarketSearch({
             <button type="button" className="p-2 text-primary" onClick={onRetry}>Retry</button>
           </div>
         )}
-        <div id="trade-market-search-list" role="listbox" className="max-h-[min(28.5rem,65dvh)] overflow-y-auto overscroll-contain">
+        <div id="trade-market-search-list" role="listbox" className={cn(
+            'overflow-y-auto overscroll-contain',
+            anchor ? 'max-h-[min(28.5rem,var(--search-list-max))]' : 'max-h-[min(28.5rem,65dvh)]'
+          )}>
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
               {loading ? 'Loading markets…' : unavailable ? 'Search results may be incomplete.' : query.trim() ? 'No markets match that search.' : 'No markets on this network yet.'}
@@ -224,10 +242,10 @@ export function TradeMarketSearch({
               const subtype = item.name.match(/ (Profile SPT|Post SPT)$/)?.[1];
               const title = subtype ? item.name.slice(0, -subtype.length).trim() : item.name;
               const showHeader = index === 0 || (recentCount > 0 && index === recentCount);
-              const header = index < recentCount ? 'Recent' : query.trim() ? 'Results' : 'Markets';
+              const header = index < recentCount ? 'Recent' : query.trim() ? 'Results' : null;
               return (
                 <div key={item.id}>
-                  {showHeader ? (
+                  {showHeader && header ? (
                     <p className="flex h-8 items-center border-b border-foreground/10 bg-foreground/[.03] px-4 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                       {header}
                     </p>
@@ -255,7 +273,7 @@ export function TradeMarketSearch({
                     {quote?.price != null ? (
                       <span className="shrink-0 text-right">
                         <span className="block text-right text-[13px] tabular-nums text-foreground">
-                          ${formatTickerPrice(quote.price)}
+                          ${formatTickerPrice(quote.price, true)}
                         </span>
                         {change != null ? (
                           <span

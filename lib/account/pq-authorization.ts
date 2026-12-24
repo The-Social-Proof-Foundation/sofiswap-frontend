@@ -11,10 +11,11 @@ let cached: { network: string; value: boolean; at: number } | null = null
 
 /**
  * Sign as if the network required post-quantum authorization: a Google/Apple account signs only
- * with its ML-DSA-65 phrase key, never zkLogin alone. On unless `NEXT_PUBLIC_PQ_ONLY_SIGNING=false`;
- * the chain's `require_pq_authorization` forces it either way.
+ * with its ML-DSA-65 phrase key, never zkLogin alone. Off unless `NEXT_PUBLIC_PQ_ONLY_SIGNING=true`
+ * (matching DripDrop), so a signed-in account without its phrase on this device still signs with
+ * zkLogin. The chain's `require_pq_authorization` forces phrase-only signing either way.
  */
-const PQ_ONLY_SIGNING = process.env.NEXT_PUBLIC_PQ_ONLY_SIGNING !== 'false'
+const PQ_ONLY_SIGNING = process.env.NEXT_PUBLIC_PQ_ONLY_SIGNING === 'true'
 
 /** Whether to sign post-quantum only (the setting above, or the network requires it). */
 export async function requirePqAuthorization(): Promise<boolean> {

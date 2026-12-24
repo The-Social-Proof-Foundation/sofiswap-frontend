@@ -88,6 +88,35 @@ export function orderbookCoinsForSdkNetwork(
  * Arguments for `orderbook({ ... })` registration (depth + user clients).
  * Local manifest, when present, overrides package ids + coins for the plugin the same way sandbox `setup.ts` does.
  */
+/**
+ * Ecosystem treasury objects found on chain (see {@link ensureOrderbookEcosystemTreasury}). The SDK's
+ * built-in testnet treasury id is stale ("object does not exist"), and every order and swap passes
+ * the treasury as its fee recipient, so the chain's current one is used whenever it is known.
+ */
+const discoveredTreasuries = new Map<OrderbookRuntimeNetwork, string>();
+const treasuryRevisions = new Map<OrderbookRuntimeNetwork, number>();
+
+export function orderbookTreasuryRevision(obNet: OrderbookRuntimeNetwork): number {
+  return treasuryRevisions.get(obNet) ?? 0;
+}
+
+/** The treasury configured in env for this network, if any (env wins over discovery). */
+export function envOrderbookTreasury(obNet: OrderbookRuntimeNetwork): string | undefined {
+  const value =
+    obNet === 'localnet'
+      ? process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID
+      : obNet === 'mainnet'
+        ? process.env.NEXT_PUBLIC_MAINNET_ECOSYSTEM_TREASURY_ID
+        : process.env.NEXT_PUBLIC_TESTNET_ECOSYSTEM_TREASURY_ID;
+  return value?.trim() || undefined;
+}
+
+export function setDiscoveredOrderbookTreasury(obNet: OrderbookRuntimeNetwork, id: string): void {
+  if (discoveredTreasuries.get(obNet) === id) return;
+  discoveredTreasuries.set(obNet, id);
+  treasuryRevisions.set(obNet, orderbookTreasuryRevision(obNet) + 1);
+}
+
 export function orderbookPluginOptionsForNetwork(obNet: OrderbookRuntimeNetwork): {
   address: string;
   coins: ReturnType<typeof orderbookCoinsForSdkNetwork>;
@@ -95,11 +124,7 @@ export function orderbookPluginOptionsForNetwork(obNet: OrderbookRuntimeNetwork)
   deployment: { packageIds: OrderbookPackageIds } | undefined;
 } {
   const m = obNet === 'localnet' ? tryReadLocalnetManifestFromEnv() : null;
-  const treasury = obNet === 'localnet'
-    ? process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID
-    : obNet === 'mainnet'
-      ? process.env.NEXT_PUBLIC_MAINNET_ECOSYSTEM_TREASURY_ID
-      : undefined;
+  const treasury = envOrderbookTreasury(obNet) || discoveredTreasuries.get(obNet);
   const packageIds = m
     ? buildPackageIdsFromManifest(m)
     : packageIdsForPlugin(obNet, getResolvedOrderbookDeployment(obNet).orderbookPackageId);

@@ -7,6 +7,7 @@ import {
   TRADE_BALANCE_MANAGER_KEY,
 } from '@/lib/orderbook/orderbook-read-client';
 import type { OrderbookRuntimeNetwork } from '@/lib/orderbook/config';
+import { ensureOrderbookEcosystemTreasury } from '@/lib/orderbook/ecosystem-treasury';
 import { getMySoJsonRpcClient } from '@/lib/myso-client';
 import type { NetworkType } from '@/lib/network-utils';
 import { executeTransactionWithSmartGas } from '@/lib/transaction-utils';
@@ -29,6 +30,7 @@ export async function executePlaceMarketOrder(input: {
   signer: Signer;
 }): Promise<MySoTransactionBlockResponse> {
   const client = getMySoJsonRpcClient(input.network);
+  await ensureOrderbookEcosystemTreasury(input.network, input.obNet);
   const obClient = getOrderbookUserClient(input.obNet, input.balanceManagerObjectId);
 
   return executeTransactionWithSmartGas({

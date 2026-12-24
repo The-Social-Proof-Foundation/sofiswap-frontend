@@ -2,6 +2,7 @@ import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoJsonRpcClient } from '@socialproof/myso/jsonRpc';
 import type { MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
 import { Transaction } from '@socialproof/myso/transactions';
+import { fromBase58 } from '@socialproof/myso/utils';
 
 import { executeSponsoredTransaction, reserveGas } from '@/lib/gas-pool';
 import type { ExecuteTransactionResponse } from '@/lib/gas-pool';
@@ -149,15 +150,37 @@ export function isTransientSubmissionError(error: unknown): boolean {
  * Pins a `ValidDuring` window that outlives a quote review and makes each rebuild a new digest.
  * Best effort: without a readable system state the SDK default still applies rather than blocking.
  */
+/**
+ * `ValidDuring.chain` is the 32-byte genesis checkpoint digest. `getChainIdentifier()` returns only
+ * its short 4-byte prefix (e.g. "678f41d1"), which fails to serialize ("ObjectDigest must be 32
+ * bytes") and blocked every wallet-paid transaction. It never changes, so it is read once per client.
+ */
+const genesisDigests = new WeakMap<MySoJsonRpcClient, Promise<string>>();
+function genesisCheckpointDigest(client: MySoJsonRpcClient): Promise<string> {
+  let pending = genesisDigests.get(client);
+  if (!pending) {
+    pending = client.getCheckpoint({ id: '0' }).then((checkpoint) => checkpoint.digest);
+    pending.catch(() => genesisDigests.delete(client));
+    genesisDigests.set(client, pending);
+  }
+  return pending;
+}
+
 export async function applyTransactionExpiration(tx: Transaction, client: MySoJsonRpcClient): Promise<void> {
   try {
     const [{ epoch }, chainIdentifier] = await Promise.all([
       client.getLatestMySoSystemState(),
-      client.getChainIdentifier(),
+      genesisCheckpointDigest(client),
     ]);
     const current = Number(epoch);
     if (!Number.isSafeInteger(current) || current < 0) return;
     if (typeof chainIdentifier !== 'string' || !chainIdentifier.trim()) return;
+    // Never set an expiration that cannot serialize: fall back to the default one instead.
+    try {
+      if (fromBase58(chainIdentifier).length !== 32) return;
+    } catch {
+      return;
+    }
     tx.setExpiration({
       ValidDuring: {
         minEpoch: String(current),

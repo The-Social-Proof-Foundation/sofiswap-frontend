@@ -164,6 +164,7 @@ function TradeNavAuthActions({
   signOut,
   profile,
   poolName,
+  onOpenTradeSearch,
 }: {
   isConfigured: boolean;
   isAuthenticated: boolean;
@@ -175,6 +176,7 @@ function TradeNavAuthActions({
   signOut: () => void;
   profile: AccountMenuProfile | null | undefined;
   poolName?: string;
+  onOpenTradeSearch?: () => void;
 }) {
   const wallet = displayAddress?.trim() ?? '';
 
@@ -182,7 +184,7 @@ function TradeNavAuthActions({
     <div className="flex shrink-0 items-center gap-2 sm:gap-3">
       {isAuthenticated && wallet ? (
         <>
-          <TradeNavFundsBar poolName={poolName} />
+          <TradeNavFundsBar poolName={poolName} onOpenTradeSearch={onOpenTradeSearch} />
           <TradeNavProfileMenu walletAddress={wallet} profile={profile} signOut={signOut} />
         </>
       ) : (
@@ -317,6 +319,7 @@ export function TradeTopNav({
     onSignIn,
     signOut,
     profile,
+    onOpenTradeSearch,
     poolName,
   };
 

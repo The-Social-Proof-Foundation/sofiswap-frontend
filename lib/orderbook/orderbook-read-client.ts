@@ -3,7 +3,7 @@ import { orderbook } from '@socialproof/orderbook';
 import type { OrderbookClient } from '@socialproof/orderbook';
 
 import type { OrderbookRuntimeNetwork } from '@/lib/orderbook/config';
-import { orderbookPluginOptionsForNetwork } from '@/lib/orderbook/sdk-surface';
+import { orderbookPluginOptionsForNetwork, orderbookTreasuryRevision } from '@/lib/orderbook/sdk-surface';
 import { getMySoGrpcBaseUrl } from '@/lib/network-utils';
 import type { NetworkType } from '@/lib/network-utils';
 import { orderbookMarketRevision } from '@/lib/orderbook/discovered-markets';
@@ -27,9 +27,10 @@ function orderbookRegistration(
 const grpcClients = new Map<OrderbookRuntimeNetwork, MySoGrpcClient>();
 const depthClients = new Map<OrderbookRuntimeNetwork, OrderbookExtended>();
 const userClients = new Map<string, OrderbookExtended>();
-const marketRevisions = new Map<OrderbookRuntimeNetwork, number>();
+const marketRevisions = new Map<OrderbookRuntimeNetwork, string>();
 function invalidateChangedMarkets(network: OrderbookRuntimeNetwork) {
-  const revision = orderbookMarketRevision(network);
+  // A newly discovered fee-recipient treasury also changes the SDK config.
+  const revision = `${orderbookMarketRevision(network)}:${orderbookTreasuryRevision(network)}`;
   if (marketRevisions.get(network) === revision) return;
   depthClients.delete(network);
   for (const key of Array.from(userClients.keys())) if (key.startsWith(`${network}:`)) userClients.delete(key);

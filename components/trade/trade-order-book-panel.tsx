@@ -391,7 +391,7 @@ export function TradeOrderBookPanel({
           })}
         </div>
         <div
-          className="flex shrink-0 items-baseline justify-between gap-2 border-y border-black/10 bg-black/[0.03] px-2 py-1.5 dark:border-white/5 dark:bg-black/10"
+          className="flex shrink-0 items-baseline justify-between gap-2 border-y border-black/10 bg-black/[0.03] px-2 py-3 dark:border-white/5 dark:bg-black/10"
           role="status"
         >
           <span className="text-sm font-semibold tabular-nums text-foreground dark:text-white">

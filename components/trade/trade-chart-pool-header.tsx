@@ -20,12 +20,12 @@ import { cn } from '@/lib/utils';
 
 function poolHeaderOpenSpotlightKeyDown(
   e: KeyboardEvent<HTMLDivElement>,
-  onOpen: (() => void) | undefined
+  onOpen: ((anchor: HTMLElement) => void) | undefined
 ) {
   if (!onOpen) return;
   if (e.key === 'Enter' || e.key === ' ') {
     e.preventDefault();
-    onOpen();
+    onOpen(e.currentTarget);
   }
 }
 
@@ -52,9 +52,9 @@ function MarketStat({
   children: ReactNode;
 }) {
   return (
-    <div className="shrink-0">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
-      <div className="mt-1 text-[13px] font-medium tabular-nums leading-none text-foreground">
+    <div className="shrink-0 border-trade-shell [&+div]:border-l [&+div]:pl-2 sm:[&+div]:pl-3">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
+      <div className="mt-0.5 text-[11px] sm:text-xs font-medium tabular-nums leading-4 text-foreground">
         {children}
       </div>
     </div>
@@ -73,7 +73,8 @@ export function TradeChartPoolHeader({
 }: {
   poolName: string;
   className?: string;
-  onPoolPickerOpen?: () => void;
+  /** Opens the market picker; `anchor` is the pair button, so the list can open right under it. */
+  onPoolPickerOpen?: (anchor: HTMLElement) => void;
   lastPrice?: number | null;
   /** 24h change already expressed in percent points (5.37 means +5.37%). */
   changePercent?: number | null;
@@ -109,7 +110,7 @@ export function TradeChartPoolHeader({
   return (
     <div
       className={cn(
-        'pool-summary flex min-h-[56px] items-center gap-3 overflow-x-auto whitespace-nowrap border-b border-trade-shell pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
+        'pool-summary flex min-h-[56px] items-center gap-3 overflow-x-auto whitespace-nowrap pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
         className
       )}
     >
@@ -118,7 +119,7 @@ export function TradeChartPoolHeader({
       <div
         role={onPoolPickerOpen ? 'button' : undefined}
         tabIndex={onPoolPickerOpen ? 0 : undefined}
-        onClick={onPoolPickerOpen ? () => onPoolPickerOpen() : undefined}
+        onClick={onPoolPickerOpen ? (e) => onPoolPickerOpen(e.currentTarget) : undefined}
         onKeyDown={
           onPoolPickerOpen
             ? (e) => poolHeaderOpenSpotlightKeyDown(e, onPoolPickerOpen)
@@ -148,7 +149,7 @@ export function TradeChartPoolHeader({
         {withCurrency(priceLabel, quote)}
       </div>
 
-      <div className="pool-stats flex w-full flex-wrap items-center justify-between gap-2 border-t border-trade-shell px-3 py-2 max-sm:[&>div>div]:text-[11px] lg:contents">
+      <div className="pool-stats flex w-full flex-wrap items-stretch justify-between gap-x-1.5 gap-y-0 border-t border-trade-shell px-2 sm:gap-x-3 sm:px-3 lg:contents [&>div]:py-2 lg:[&>div]:py-0">
         <MarketStat label="24H Change">
           {pct == null ? (
             '—'
@@ -159,7 +160,11 @@ export function TradeChartPoolHeader({
                 : dollarChange === 0
                   ? withCurrency('0.00', quote)
                   : withCurrency(formatSignedPrice(dollarChange), quote)}</span>
-              <span className="sm:ml-1.5">{`${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`}</span>
+              <span className={cn(
+                'inline-block rounded px-1 text-[10px] font-semibold leading-4 sm:ml-1.5 sm:text-[11px]',
+                changeTone === 'up' ? 'bg-emerald-600/10 dark:bg-[#9AE19D]/10'
+                  : changeTone === 'down' ? 'bg-red-500/10' : 'bg-muted'
+              )}>{`${pct > 0 ? '+' : ''}${pct.toFixed(2)}%`}</span>
             </span>
           )}
         </MarketStat>
@@ -170,11 +175,13 @@ export function TradeChartPoolHeader({
             : '—'}
         </MarketStat>
 
-        <MarketStat label="Bid / Ask">
+        <MarketStat label="Bid">
           <span className={tradeUpTextClass}>
             {bestBid != null && bestBid > 0 ? withCurrency(formatTickerPrice(bestBid), quote) : '—'}
           </span>
-          <span className="mx-1 text-muted-foreground">/</span>
+        </MarketStat>
+
+        <MarketStat label="Ask">
           <span className={tradeDownTextClass}>
             {bestAsk != null && bestAsk > 0 ? withCurrency(formatTickerPrice(bestAsk), quote) : '—'}
           </span>

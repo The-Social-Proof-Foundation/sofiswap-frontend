@@ -25,6 +25,21 @@ export function mergeDiscoveredOrderbookMarkets(
   }
   setDiscoveredOrderbookMarkets(network, {
     coins: { ...prev.coins, ...incoming.coins },
-    pools: { ...prev.pools, ...incoming.pools },
+    pools: withoutDuplicatePools({ ...prev.pools, ...incoming.pools }),
   });
+}
+
+/**
+ * GraphQL names a second pool of the same pair `MYSO_MYUSD-<address>`. When the indexer then
+ * points the plain `MYSO_MYUSD` at that same pool, one pool shows up twice in every picker.
+ * Keep one key per pool address, preferring the plain (shortest) name.
+ */
+function withoutDuplicatePools(pools: PoolMap): PoolMap {
+  const byAddress = new Map<string, string>();
+  for (const key of Object.keys(pools).sort((a, b) => a.length - b.length || a.localeCompare(b))) {
+    const address = pools[key].address.toLowerCase();
+    if (!byAddress.has(address)) byAddress.set(address, key);
+  }
+  const kept = new Set(byAddress.values());
+  return Object.fromEntries(Object.entries(pools).filter(([key]) => kept.has(key)));
 }

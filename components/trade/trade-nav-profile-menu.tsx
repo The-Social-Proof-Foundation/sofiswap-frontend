@@ -1,5 +1,7 @@
 'use client';
 
+import { profileRingLayout, SptAvatarRing } from './spt-avatar-ring';
+
 import {
   Check,
   ChevronRight,
@@ -13,15 +15,13 @@ import {
   Settings,
   Sun,
   User,
-  Wallet,
 } from 'lucide-react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { useRingGradientFromImage } from '@/hooks/useRingGradientFromImage';
 import { usePolledResource } from '@/hooks/usePolledResource';
 import { getSocialIndexerRestBaseUrl } from '@/lib/social-indexer/base-url';
-import { useCallback, useEffect, useId, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useState, type PointerEvent } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -321,52 +321,24 @@ export function ProfileAvatarWithReservationRing({
 }) {
   const { showRing, percent } = getReservationRingState(profile);
   const progress = fallbackPercent ?? percent;
-  const id = useId().replace(/:/g, '');
-  const { ringGradient, onAvatarImageLoad, onAvatarImageError } =
-    useRingGradientFromImage(showRing ? photoUrl : null);
   const trigger = variant === 'trigger';
   const size = trigger ? 36 : 48;
   if (!showRing) {
     return <ProfileAvatarPlain photoUrl={photoUrl} label={label} sizePx={size} className={className} />;
   }
 
-  // MySocial md keeps the photo full size. navDropdown contains the ring inside 48px.
-  const stroke = trigger ? 1.75 : 2.35;
-  const inset = (trigger ? 3.25 : 4) + stroke / 2;
-  const outer = trigger ? size + 2 * inset : size;
-  const center = outer / 2;
-  const radius = center - stroke / 2;
-
+  // Scale the header from the original 48px dropdown avatar.
+  const outer = trigger ? 44 : 48;
+  const { stroke, inset } = profileRingLayout(outer);
   return (
     <div className={cn('group relative shrink-0 rounded-full', className)} style={{ width: outer, height: outer }}>
-      <svg
-        className="pointer-events-none absolute inset-0 rotate-90 transition-transform duration-150 group-hover:scale-[1.015]"
-        style={{ width: outer, height: outer }}
-        viewBox={`0 0 ${outer} ${outer}`}
-        fill="none"
-        strokeWidth={stroke}
-        aria-hidden
-      >
-        <defs>
-          <linearGradient id={id} x1="0%" x2="100%" y1="0%" y2="0%">
-            <stop stopColor={ringGradient?.from ?? '#DFFFA8'} />
-            <stop offset="1" stopColor={ringGradient?.to ?? '#9AE19D'} />
-          </linearGradient>
-        </defs>
-        <circle cx={center} cy={center} r={radius} stroke="white" strokeOpacity={trigger ? 0.15 : 0.08} />
-        {progress > 0 && (
-          <circle cx={center} cy={center} r={radius} stroke={`url(#${id})`}
-            pathLength={100} strokeDasharray={`${progress} 100`} strokeLinecap="round"
-            className="motion-safe:transition-[stroke-dasharray] duration-300" />
-        )}
-      </svg>
+      <SptAvatarRing photo={photoUrl} percent={progress} size={outer} stroke={stroke} />
       <div
         className="absolute flex items-center justify-center overflow-hidden rounded-full border border-border bg-muted transition-transform duration-150 group-hover:scale-105"
         style={{ inset }}
       >
         {photoUrl ? (
           <Image src={photoUrl} alt="" width={size} height={size} unoptimized loading="eager"
-            onLoad={(event) => onAvatarImageLoad(event.currentTarget)} onError={onAvatarImageError}
             className="h-full w-full object-cover" />
         ) : (
           <span className="font-semibold text-muted-foreground">{label}</span>
@@ -584,16 +556,6 @@ export function TradeNavProfileMenu({
               </Link>
             </DropdownMenuItem>
           ) : null}
-          <DropdownMenuItem asChild>
-            <Link
-              href="/trade/spt"
-              className={profileMenuRowLinkClass}
-            >
-              <Wallet className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">My Social Proof Tokens</span>
-              <ChevronRight className={profileMenuChevronClass} aria-hidden />
-            </Link>
-          </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link
               href={MYSOCIAL_CREATE_POOL_HREF}

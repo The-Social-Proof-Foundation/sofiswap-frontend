@@ -32,6 +32,8 @@ import { useNetwork } from '@/lib/network-provider';
 import { executeCancelPoolOrder } from '@/lib/tx/cancel-order';
 import { executePlaceLimitOrder } from '@/lib/tx/place-limit-order';
 import { executePlaceMarketOrder } from '@/lib/tx/place-market-order';
+import { executeWalletSwap } from '@/lib/tx/swap-from-wallet';
+import { useTradeFunds } from '@/hooks/useTradeFunds';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
 import { generateClientOrderId } from '@/lib/trade/order-placement-utils';
 import { ORDERBOOK_DEFAULT_LEVELS_PER_SIDE } from '@/lib/trade/orderbook-types';
@@ -284,9 +286,9 @@ function OpenTradesSection({
           activeTab={segment}
           onTabChange={setSegment}
           aria-label="Panel view"
-          listClassName="h-10 gap-0 pb-0"
+          listClassName="h-9 gap-0 pb-0"
           tabStripInsetClassName="px-0"
-          triggerClassName="h-full px-2 sm:px-4 py-1 font-medium [&>span]:text-xs sm:[&>span]:text-sm"
+          triggerClassName="h-full px-2 sm:px-4 py-0 font-medium [&>span]:text-xs sm:[&>span]:text-sm"
         />
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-auto">
@@ -557,6 +559,12 @@ function SwappingInputsSection({
     enabled: balanceEnabled,
   });
 
+  // Wallet balances for this pair: market orders can be paid straight from the wallet.
+  const walletFunds = useTradeFunds(currentNetwork, poolName, displayAddress, managerId, Boolean(displayAddress));
+  const walletBaseBalance = walletFunds.data?.base.wallet ?? null;
+  const walletQuoteBalance = walletFunds.data?.quote.wallet ?? null;
+  const refreshWallet = walletFunds.revalidate;
+
   const midPrice = orderBook?.midPrice ?? null;
   const bestBid = orderBook?.bids[0]?.price ?? null;
   const bestAsk = orderBook?.asks.length ? orderBook.asks[orderBook.asks.length - 1]!.price : null;
@@ -574,7 +582,8 @@ function SwappingInputsSection({
     refreshOrderBook();
     refreshOnchainMeta();
     refreshBalances();
-  }, [refreshOrderBook, refreshOnchainMeta, refreshBalances]);
+    refreshWallet();
+  }, [refreshOrderBook, refreshOnchainMeta, refreshBalances, refreshWallet]);
 
   const onSubmitOrder = useCallback(
     async (input: {
@@ -582,6 +591,7 @@ function SwappingInputsSection({
       orderType: SwapOrderTypeSegment;
       amount: number;
       limitPrice?: number;
+      spendAmount: number;
     }) => {
       if (orderSubmitLock.current) return;
       if (!displayAddress || !keypair) {
@@ -590,7 +600,21 @@ function SwappingInputsSection({
         });
         return;
       }
-      if (!managerId) {
+      // Market orders the trading balance can't cover are swapped straight from the wallet.
+      const spend = input.spendAmount;
+      const tradingCovers = (input.side === 'buy' ? quoteBalance : baseBalance) ?? 0;
+      const walletCovers = (input.side === 'buy' ? walletQuoteBalance : walletBaseBalance) ?? 0;
+      const fromWallet = input.orderType === 'market' && !(managerId && tradingCovers >= spend);
+      if (fromWallet && walletCovers < spend) {
+        toast.error('Not enough balance', {
+          description:
+            tradingCovers > 0
+              ? 'Your wallet and trading balances can’t be combined for one order. Deposit or withdraw first.'
+              : 'Add funds to your wallet to place this order.',
+        });
+        return;
+      }
+      if (!fromWallet && !managerId) {
         toast.error('Trading setup incomplete', {
           description: 'Balance manager not found for this wallet.',
         });
@@ -601,12 +625,22 @@ function SwappingInputsSection({
       orderSubmitLock.current = true;
       setIsSubmitting(true);
       try {
-        if (input.orderType === 'limit') {
+        if (fromWallet) {
+          await executeWalletSwap({
+            network: currentNetwork,
+            obNet: tradeOb,
+            poolKey: poolName.trim(),
+            side: input.side,
+            amount: spend,
+            sender: displayAddress,
+            signer: keypair,
+          });
+        } else if (input.orderType === 'limit') {
           await executePlaceLimitOrder({
             network: currentNetwork,
             obNet: tradeOb,
             poolKey: poolName.trim(),
-            balanceManagerObjectId: managerId,
+            balanceManagerObjectId: managerId!,
             side: input.side,
             price: input.limitPrice!,
             quantity: input.amount,
@@ -619,7 +653,7 @@ function SwappingInputsSection({
             network: currentNetwork,
             obNet: tradeOb,
             poolKey: poolName.trim(),
-            balanceManagerObjectId: managerId,
+            balanceManagerObjectId: managerId!,
             side: input.side,
             quantity: input.amount,
             clientOrderId,
@@ -627,7 +661,11 @@ function SwappingInputsSection({
             signer: keypair,
           });
         }
-        toast.success(`${input.side === 'buy' ? 'Buy' : 'Sell'} order placed`);
+        toast.success(
+          fromWallet
+            ? `${input.side === 'buy' ? 'Bought' : 'Sold'} from your wallet`
+            : `${input.side === 'buy' ? 'Buy' : 'Sell'} order placed`
+        );
         refreshLocalAfterTrade();
         onTradeComplete?.();
       } catch (e) {
@@ -648,6 +686,10 @@ function SwappingInputsSection({
       poolName,
       refreshLocalAfterTrade,
       onTradeComplete,
+      baseBalance,
+      quoteBalance,
+      walletBaseBalance,
+      walletQuoteBalance,
     ]
   );
 
@@ -682,6 +724,8 @@ function SwappingInputsSection({
         bestAsk={bestAsk}
         baseBalance={baseBalance}
         quoteBalance={quoteBalance}
+        walletBaseBalance={walletBaseBalance}
+        walletQuoteBalance={walletQuoteBalance}
         bookParams={bookParams}
         takerFee={takerFee}
         isSubmitting={isSubmitting}

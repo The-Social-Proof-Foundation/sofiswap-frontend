@@ -139,7 +139,7 @@ function TradeChartWorkspace({
   bookToggle,
 }: {
   poolName: string;
-  onOpenPoolSpotlight: () => void;
+  onOpenPoolSpotlight: (anchor: HTMLElement) => void;
   ohlcvEnabled: boolean;
   bookToggle: ReactNode;
   chartContainerRef: RefCallback<HTMLDivElement>;
@@ -241,7 +241,7 @@ function TradeChartWorkspace({
       ref={chartContainerRef}
       className={cn('flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden', tradeChartWellClass)}
     >
-      <div className="flex shrink-0 [container-type:inline-size]">
+      <div className="flex shrink-0 border-b border-trade-shell [container-type:inline-size]">
         <TradeChartPoolHeader
           className="min-w-0 flex-1"
           poolName={poolName}
@@ -373,6 +373,17 @@ export function TradePageShell() {
     poolFromQuery || getDefaultTradePoolKey(getDefaultNetwork())
   );
   const [poolSpotlightOpen, setPoolSpotlightOpen] = useState(false);
+  /** Set when the pair button opened the search: it then drops down under that button. */
+  const [searchAnchor, setSearchAnchor] = useState<{ top: number; left: number } | null>(null);
+  const openSearch = useCallback((anchor?: HTMLElement) => {
+    if (anchor) {
+      const rect = anchor.getBoundingClientRect();
+      setSearchAnchor({ top: rect.bottom + 6, left: rect.left });
+    } else {
+      setSearchAnchor(null);
+    }
+    setPoolSpotlightOpen(true);
+  }, []);
   const showOrderbookWorkspace = tradeNavSegment === 'orderbook';
   const { enabled: ohlcvEnabled, setChartContainerRef } = useTradeChartOhlcvEnabled(
     showOrderbookWorkspace
@@ -492,18 +503,18 @@ export function TradePageShell() {
       if (e.isComposing) return;
       if (isSearchHotkeyBlockedTarget(e.target as EventTarget)) return;
       e.preventDefault();
-      setPoolSpotlightOpen(true);
+      openSearch();
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [openSearch]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden font-sans text-foreground">
       <TradeTopNav
         tradeSegment={tradeNavSegment}
         onTradeSegmentChange={onTradeSegmentChange}
-        onOpenTradeSearch={() => setPoolSpotlightOpen(true)}
+        onOpenTradeSearch={() => openSearch()}
         poolName={poolName}
       />
       <TradePlatformAccessGate verifyOrderbookTradingSetup={showOrderbookWorkspace} />
@@ -530,7 +541,7 @@ export function TradePageShell() {
             <TradeChartWorkspace
               bookToggle={bookToggle}
               poolName={poolName}
-              onOpenPoolSpotlight={() => setPoolSpotlightOpen(true)}
+              onOpenPoolSpotlight={openSearch}
               ohlcvEnabled={ohlcvEnabled}
               chartContainerRef={setChartContainerRef}
             />
@@ -556,6 +567,7 @@ export function TradePageShell() {
       </div>
       <TradeMarketSearch
         open={poolSpotlightOpen}
+        anchor={searchAnchor}
         items={allSpotlightItems}
         loading={marketsLoading}
         unavailable={Boolean(marketError)}

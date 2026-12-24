@@ -28,6 +28,7 @@ const versionRejection = () => new Error(
   'Non-retriable errors: [Object ID 0x49aced Version 0x69120 Digest HFk is not available for consumption, current version: 0x6997f]'
 );
 
+const GENESIS_DIGEST = '7yFh2n3FPh8vhMtS5spvbq2WxWyjhCcGaqgZfNzMrEYG';
 let built: Transaction[];
 
 /** Only `digest` and `effects.status` are read by the submission path. */
@@ -38,7 +39,8 @@ beforeEach(() => {
   built = [];
   mock.method(rpc, 'getBalance', async () => ({ totalBalance: '1000000000', coinObjectCount: 1 }));
   mock.method(rpc, 'getLatestMySoSystemState', async () => ({ epoch: String(CURRENT_EPOCH), chainIdentifier: 'chain' }));
-  mock.method(rpc, 'getChainIdentifier', async () => 'abcd1234');
+  // ValidDuring.chain must be the 32-byte genesis checkpoint digest, not the 4-byte chain id.
+  mock.method(rpc, 'getCheckpoint', async () => ({ digest: GENESIS_DIGEST }));
 });
 afterEach(() => mock.restoreAll());
 
@@ -75,7 +77,7 @@ test('app transactions carry a validity window that outlives a reviewed quote', 
   assert.equal(expiration?.$kind, 'ValidDuring');
   assert.equal(expiration?.ValidDuring?.minEpoch, String(CURRENT_EPOCH));
   assert.equal(expiration?.ValidDuring?.maxEpoch, String(CURRENT_EPOCH + TX_EXPIRATION_EPOCHS));
-  assert.equal(expiration?.ValidDuring?.chain, 'abcd1234');
+  assert.equal(expiration?.ValidDuring?.chain, GENESIS_DIGEST);
   assert.equal(typeof expiration?.ValidDuring?.nonce, 'number');
   // 60s epochs: the SDK default (+1) expires across a create+register or quote review.
   assert.ok(TX_EXPIRATION_EPOCHS > 1);

@@ -1,5 +1,7 @@
 'use client';
 
+import { SptAvatarRing } from './spt-avatar-ring';
+
 /**
  * Social proof token detail shell: pass token, stats, trades, reservations, and chart
  * points from your API; omitted props render empty placeholders (no fabricated market data).
@@ -417,7 +419,7 @@ function WorkspaceHeaderAvatar({
   symbol: string;
   photoUrl?: string | null;
   className?: string;
-  /** When set (0–100), draws neon reservation progress ring; omit for plain avatar. */
+  /** When set (0–100), draws a reservation progress ring; omit for plain avatar. */
   reservationFillPercent?: number | null;
 }) {
   const showRing = reservationFillPercent != null;
@@ -443,15 +445,6 @@ function WorkspaceHeaderAvatar({
     );
   }
 
-  const vb = 100;
-  const c = 50;
-  /** Radius inset from viewBox so stroke sits inside the drawable area with margin. */
-  const r = 40.75;
-  const cLen = 2 * Math.PI * r;
-  const dash = (pct / 100) * cLen;
-  /** Match `ProfileAvatarWithReservationRing`: 1.65 / 2 @ 52px viewBox — scaled to this SVG size. */
-  const ringStroke = pct >= 100 ? (2 * vb) / 52 : (1.65 * vb) / 52;
-
   return (
     <div
       className={cn(
@@ -460,42 +453,9 @@ function WorkspaceHeaderAvatar({
       )}
     >
       <div className="relative h-[5.5rem] w-[5.5rem] sm:h-[5.75rem] sm:w-[5.75rem]">
-        <svg
-          className="absolute inset-0 h-full w-full rotate-90"
-          viewBox={`0 0 ${vb} ${vb}`}
-          aria-hidden
-        >
-          {/* Wide faint track behind the inner track + progress (hex --muted-foreground: use stroke + opacity). */}
-          <circle
-            cx={c}
-            cy={c}
-            r={42.35}
-            fill="none"
-            className="stroke-muted-foreground"
-            strokeWidth={ringStroke * 1.12}
-            opacity={0.14}
-          />
-          <circle
-            cx={c}
-            cy={c}
-            r={r}
-            fill="none"
-            className="stroke-muted-foreground"
-            strokeWidth={ringStroke}
-            opacity={0.28}
-          />
-          <circle
-            cx={c}
-            cy={c}
-            r={r}
-            fill="none"
-            className="transition-[stroke-dasharray,stroke-width] duration-300 ease-out [stroke:var(--ring)]"
-            strokeWidth={ringStroke}
-            strokeLinecap="round"
-            strokeDasharray={`${dash} ${cLen}`}
-          />
-        </svg>
-        {/* Padding between ring and photo: opaque track + photo well */}
+        <div className="absolute inset-[7%]">
+          <SptAvatarRing photo={photoUrl} percent={pct} size={86} stroke={3.5} />
+        </div>
         <div className="absolute inset-[13px] flex overflow-hidden rounded-full bg-background ring-1 ring-border sm:inset-[14px]">
           <SptHeaderAvatarFace photoUrl={photoUrl ?? null} symbol={symbol} />
         </div>

@@ -4,8 +4,8 @@
  * Mirrors `SocialAccountSigner` in myso-ts-sdks (not in the published @socialproof/myso yet) and
  * mysocial-frontend's `socialAccountSignature`: one member signs, the phrase key when its phrase is
  * on this device, otherwise the zkLogin member (ephemeral key + proof), and the member signature
- * is wrapped in the account multisig. Once the network requires post-quantum authorization only the
- * phrase member signs; there is no zkLogin fallback. Every caller that takes a `Signer` (signAndExecuteTransaction,
+ * is wrapped in the account multisig. Only when the network requires post-quantum authorization
+ * (or `NEXT_PUBLIC_PQ_ONLY_SIGNING=true`) does the phrase member alone sign, with no zkLogin fallback. Every caller that takes a `Signer` (signAndExecuteTransaction,
  * sponsored execution, signPersonalMessage) works unchanged.
  */
 

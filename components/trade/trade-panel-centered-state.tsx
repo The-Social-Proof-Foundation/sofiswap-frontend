@@ -1,7 +1,7 @@
 'use client';
 
 import type { ReactNode } from 'react';
-import { RefreshCw } from 'lucide-react';
+import { RefreshCw, type LucideIcon } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ export function TradePanelCenteredState({
   variant = 'error',
   onRetry,
   retryLabel = 'Retry',
+  icon: Icon,
 }: {
   headline: string;
   message: string;
@@ -27,6 +28,8 @@ export function TradePanelCenteredState({
    */
   onRetry?: () => void;
   retryLabel?: string;
+  /** Small muted icon above the headline, for empty views. */
+  icon?: LucideIcon;
 }) {
   return (
     <div
@@ -36,6 +39,7 @@ export function TradePanelCenteredState({
         className
       )}
     >
+      {Icon && <Icon className="h-6 w-6 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
       <p
         className={cn(
           'text-sm font-medium leading-snug',

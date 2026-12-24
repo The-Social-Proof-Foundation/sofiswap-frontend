@@ -121,6 +121,8 @@ export type SubmitOrderInput = {
   orderType: TradeOrderType;
   amount: number;
   limitPrice?: number;
+  /** What the trader typed, in the coin being spent (quote for a buy, base for a sell). */
+  spendAmount: number;
 };
 
 export type TradeOrderPanelProps = {
@@ -134,6 +136,9 @@ export type TradeOrderPanelProps = {
   bestAsk: number | null;
   baseBalance: number | null;
   quoteBalance: number | null;
+  /** Wallet balances. Market orders can be paid from the wallet directly (a wallet swap). */
+  walletBaseBalance?: number | null;
+  walletQuoteBalance?: number | null;
   bookParams: PoolBookConstraints | null;
   /** Taker fee as a fraction (e.g. 0.001 = 0.1%). */
   takerFee: number | null;
@@ -158,6 +163,8 @@ export function TradeOrderPanel({
   bestAsk,
   baseBalance,
   quoteBalance,
+  walletBaseBalance = null,
+  walletQuoteBalance = null,
   bookParams,
   takerFee,
   isSubmitting,
@@ -208,7 +215,16 @@ export function TradeOrderPanel({
   const limitPriceNum = parsePositiveNumber(limitPrice);
 
   const spendSymbol = side === 'buy' ? quoteSymbol : baseSymbol;
-  const available = side === 'buy' ? (quoteBalance ?? 0) : (baseBalance ?? 0);
+  // A market order is paid from the trading balance when it covers the order, otherwise straight
+  // from the wallet, so either balance can fund it (not both at once). Limit orders rest on the
+  // book and always use the trading balance.
+  const marketBalance = (trading: number | null, wallet: number | null) =>
+    trading == null && wallet == null ? null : Math.max(trading ?? 0, wallet ?? 0);
+  const spendBase = orderType === 'market' ? marketBalance(baseBalance, walletBaseBalance) : baseBalance;
+  const spendQuote = orderType === 'market' ? marketBalance(quoteBalance, walletQuoteBalance) : quoteBalance;
+  const available = side === 'buy' ? (spendQuote ?? 0) : (spendBase ?? 0);
+  const tradingAvailable = side === 'buy' ? quoteBalance : baseBalance;
+  const walletAvailable = side === 'buy' ? walletQuoteBalance : walletBaseBalance;
 
   const applyPercent = useCallback(
     (pct: number) => {
@@ -258,13 +274,13 @@ export function TradeOrderPanel({
     () =>
       validateOrderForSubmission(
         { side, orderType, amount: orderBaseQuantity(side, amountNum, effectivePrice), limitPrice: limitPriceNum || undefined },
-        { bookParams, baseBalance, quoteBalance, midPrice, bestBid, bestAsk }
+        { bookParams, baseBalance: spendBase, quoteBalance: spendQuote, midPrice, bestBid, bestAsk }
       ),
-    [side, orderType, amountNum, effectivePrice, limitPriceNum, bookParams, baseBalance, quoteBalance, midPrice, bestBid, bestAsk]
+    [side, orderType, amountNum, effectivePrice, limitPriceNum, bookParams, spendBase, spendQuote, midPrice, bestBid, bestAsk]
   );
 
   const canSubmit = !isSubmitting && validation.ok && amountNum > 0 && bookParams != null &&
-    (side === 'buy' ? quoteBalance != null : baseBalance != null) && effectivePrice > 0;
+    (side === 'buy' ? spendQuote != null : spendBase != null) && effectivePrice > 0;
 
   const handleSubmit = useCallback(() => {
     if (!canSubmit || !validation.ok) return;
@@ -273,8 +289,9 @@ export function TradeOrderPanel({
       orderType,
       amount: validation.roundedQuantity,
       limitPrice: orderType === 'limit' ? validation.roundedPrice : undefined,
+      spendAmount: side === 'buy' ? amountNum : validation.roundedQuantity,
     });
-  }, [canSubmit, validation, onSubmitOrder, side, orderType]);
+  }, [canSubmit, validation, onSubmitOrder, side, orderType, amountNum]);
 
   const feeDisplay = useMemo(() => {
     if (takerFee == null) return '—';
@@ -317,14 +334,24 @@ export function TradeOrderPanel({
         </button>
       </div>
 
-      <div className="mb-3 mt-3 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-        <span>Trade balance</span>
-        <span className="tabular-nums font-medium text-foreground">
-          {available > 0
-            ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(available)
-            : '0'}{' '}
-          <span className="font-normal text-muted-foreground">{spendSymbol}</span>
-        </span>
+      <div className="mb-3 mt-3 space-y-1 text-xs text-muted-foreground">
+        {(orderType === 'market'
+          ? ([
+              ['Wallet balance', walletAvailable],
+              ['Trade balance', tradingAvailable],
+            ] as const)
+          : ([['Trade balance', tradingAvailable]] as const)
+        ).map(([label, value]) => (
+          <div key={label} className="flex items-center justify-between gap-2">
+            <span>{label}</span>
+            <span className="tabular-nums font-medium text-foreground">
+              {value != null && value > 0
+                ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }).format(value)
+                : '0'}{' '}
+              <span className="font-normal text-muted-foreground">{spendSymbol}</span>
+            </span>
+          </div>
+        ))}
       </div>
 
       {orderType === 'limit' ? (
