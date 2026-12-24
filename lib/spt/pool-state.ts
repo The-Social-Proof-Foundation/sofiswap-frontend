@@ -1,4 +1,5 @@
 import { bcs } from '@socialproof/myso/bcs';
+import { SPT_SCALE } from '@/lib/spt/amounts';
 import { normalizeMySoAddress } from '@socialproof/myso/utils';
 
 import { getMySoGraphQLClient } from '@/lib/myso-graphql-client';
@@ -97,7 +98,9 @@ export async function readSptRules(network: NetworkType): Promise<SptRules> {
   const reservationPlatformBps = amount('reservation_platform_fee_bps');
   const reservationTreasuryBps = amount('reservation_treasury_fee_bps');
   return {
-    basePrice: amount('base_price'), quadraticCoefficient: amount('quadratic_coefficient'),
+    // The contract dropped `base_price` from the config: every pool now starts at FIXED_BASE_PRICE,
+    // one whole MySo (SPT_SCALE base units). Use the config value only where a deployment still has it.
+    basePrice: object?.base_price == null ? SPT_SCALE : amount('base_price'), quadraticCoefficient: amount('quadratic_coefficient'),
     maxHoldBps: amount('max_hold_percent_bps'), profileThreshold: amount('profile_threshold'),
     postThreshold: amount('post_threshold'), maxReservationBps: amount('max_individual_reservation_bps'),
     tradingFeeBps: amount('trading_creator_fee_bps') + amount('trading_platform_fee_bps') + amount('trading_treasury_fee_bps'),

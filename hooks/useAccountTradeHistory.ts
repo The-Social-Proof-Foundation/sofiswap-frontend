@@ -8,11 +8,14 @@ import {
 } from '@/lib/orderbook-indexer/trades';
 import { useNetwork } from '@/lib/network-provider';
 import type { UserTradeHistoryRow } from '@/lib/trade/activity-tables';
+import { walletSwapDigests } from '@/lib/trade/wallet-swap-digests';
 import { useCallback, useEffect, useState } from 'react';
 
 export type UseAccountTradeHistoryArgs = {
   poolName: string;
   balanceManagerId: string | null;
+  /** The signed-in wallet: its wallet swaps (recorded on this browser) are listed too. */
+  owner?: string | null;
   tradeRows?: number;
   pollIntervalMs?: number;
   enabled?: boolean;
@@ -25,6 +28,7 @@ export type UseAccountTradeHistoryArgs = {
 export function useAccountTradeHistory({
   poolName,
   balanceManagerId,
+  owner,
   tradeRows = DEFAULT_POOL_TRADES_LIMIT,
   pollIntervalMs: pollIntervalMsProp,
   enabled = true,
@@ -47,7 +51,7 @@ export function useAccountTradeHistory({
   }, []);
 
   useEffect(() => {
-    if (!enabled || !poolName.trim() || !balanceManagerId) {
+    if (!enabled || !poolName.trim() || (!balanceManagerId && !owner)) {
       setData([]);
       setError(null);
       setIsLoading(false);
@@ -75,6 +79,7 @@ export function useAccountTradeHistory({
           network: currentNetwork,
           poolName: poolName.trim(),
           balanceManagerId,
+          swapDigests: walletSwapDigests(currentNetwork, owner),
           limit: tradeRows,
           signal: controller.signal,
         });
@@ -115,6 +120,7 @@ export function useAccountTradeHistory({
     currentNetwork,
     poolName,
     balanceManagerId,
+    owner,
     tradeRows,
     pollIntervalMs,
     refreshNonce,

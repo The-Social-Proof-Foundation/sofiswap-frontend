@@ -52,12 +52,24 @@ function MarketStat({
   children: ReactNode;
 }) {
   return (
-    <div className="shrink-0 border-trade-shell [&+div]:border-l [&+div]:pl-2 sm:[&+div]:pl-3">
+    <div className="flex shrink-0 flex-col justify-center self-stretch border-trade-shell [&+div]:border-l [&+div]:pl-2 sm:[&+div]:pl-3">
       <div className="text-[10px] font-medium uppercase tracking-wide text-muted-foreground">{label}</div>
       <div className="mt-0.5 text-[11px] sm:text-xs font-medium tabular-nums leading-4 text-foreground">
         {children}
       </div>
     </div>
+  );
+}
+
+/** For prices of $1 and up, the cents are secondary: muted and a lighter weight. */
+function PriceWithCents({ label, large }: { label: string; large: boolean }) {
+  const dot = label.lastIndexOf('.');
+  if (!large || dot < 0) return <>{label}</>;
+  return (
+    <>
+      {label.slice(0, dot)}
+      <span className="font-normal text-muted-foreground">{label.slice(dot)}</span>
+    </>
   );
 }
 
@@ -110,7 +122,7 @@ export function TradeChartPoolHeader({
   return (
     <div
       className={cn(
-        'pool-summary flex min-h-[56px] items-center gap-3 overflow-x-auto whitespace-nowrap pr-4 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
+        'pool-summary flex min-h-[56px] items-center gap-3 overflow-x-auto whitespace-nowrap pr-2 max-lg:flex-wrap max-lg:justify-between max-lg:gap-0 max-lg:pr-0 [&>*]:shrink-0',
         className
       )}
     >
@@ -144,9 +156,10 @@ export function TradeChartPoolHeader({
         <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" strokeWidth={2} aria-hidden />
       </div>
 
-      <div className="text-[18px] max-lg:pr-3 max-sm:text-base font-medium leading-none tabular-nums text-foreground dark:text-white">
+      {/* Divided from the stats like the pair button is from the price. */}
+      <div className="flex items-center self-stretch text-[18px] max-lg:pr-3 max-sm:text-base font-medium leading-none tabular-nums text-foreground dark:text-white lg:border-r lg:border-trade-shell lg:pr-4">
         <span className="sr-only">Price </span>
-        {withCurrency(priceLabel, quote)}
+        <PriceWithCents label={withCurrency(priceLabel, quote)} large={lastPrice != null && lastPrice >= 1} />
       </div>
 
       <div className="pool-stats flex w-full flex-wrap items-stretch justify-between gap-x-1.5 gap-y-0 border-t border-trade-shell px-2 sm:gap-x-3 sm:px-3 lg:contents [&>div]:py-2 lg:[&>div]:py-0">

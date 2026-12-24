@@ -1,6 +1,8 @@
 'use client';
 
-import { ArrowRight, LoaderCircle, TrendingDown, TrendingUp } from 'lucide-react';
+import { ArrowRight, ArrowUpDown, LoaderCircle, TrendingDown, TrendingUp } from 'lucide-react';
+import { floorToDecimals } from '@/components/trade/trade-amount-entry';
+import { orderbookCoinsForSdkNetwork } from '@/lib/orderbook/sdk-surface';
 import { editOrderInput, groupOrderInput, seedPriceText } from '@/lib/trade/order-input';
 import { Button } from '@/components/ui/button';
 import { useNetwork } from '@/lib/network-provider';
@@ -70,6 +72,8 @@ type OrderInputProps = {
   onChange: (next: string) => void;
   symbol: string;
   inputLabel: string;
+  /** Conversion line under the box ("≈ $7.05"); clickable when it swaps the input unit. */
+  conversion?: { label: string; onToggle?: () => void; toggleLabel?: string } | null;
 };
 
 function OrderInput({
@@ -79,6 +83,7 @@ function OrderInput({
   onChange,
   symbol,
   inputLabel,
+  conversion,
 }: OrderInputProps) {
   return (
     <div className="space-y-1.5">
@@ -103,6 +108,21 @@ function OrderInput({
         />
         <span className="text-sm font-semibold text-muted-foreground">{symbol}</span>
       </div>
+      {conversion ? (
+        conversion.onToggle ? (
+          <button
+            type="button"
+            onClick={conversion.onToggle}
+            aria-label={conversion.toggleLabel}
+            className="inline-flex items-center gap-1 rounded text-xs tabular-nums text-muted-foreground transition-colors hover:text-foreground"
+          >
+            {conversion.label}
+            <ArrowUpDown className="h-3 w-3" aria-hidden />
+          </button>
+        ) : (
+          <p className="text-xs tabular-nums text-muted-foreground">{conversion.label}</p>
+        )
+      ) : null}
     </div>
   );
 }
@@ -211,6 +231,14 @@ export function TradeOrderPanel({
     setLimitPrice(next);
   }, []);
 
+  // Selling a coin can be entered in dollars: the box holds USD, the order size stays in the coin.
+  const [usdMode, setUsdMode] = useState(false);
+  const [usdText, setUsdText] = useState('');
+  const baseKey = poolTickerForKey(currentNetwork, poolName).base;
+  const baseScalar = orderbookCoinsForSdkNetwork(currentNetwork)[baseKey]?.scalar ?? 1e9;
+  const baseDecimals = Math.max(0, Math.round(Math.log10(baseScalar)));
+  const canUseUsd = side === 'sell' && orderType === 'market';
+  const inUsd = usdMode && canUseUsd;
   const amountNum = parsePositiveNumber(amount);
   const limitPriceNum = parsePositiveNumber(limitPrice);
 
@@ -225,6 +253,38 @@ export function TradeOrderPanel({
   const available = side === 'buy' ? (spendQuote ?? 0) : (spendBase ?? 0);
   const tradingAvailable = side === 'buy' ? quoteBalance : baseBalance;
   const walletAvailable = side === 'buy' ? walletQuoteBalance : walletBaseBalance;
+
+  const usdPrice =
+    side === 'sell' ? (bestBid ?? midPrice ?? 0) : (bestAsk ?? midPrice ?? 0);
+  const onUsdChange = useCallback(
+    (next: string) => {
+      setUsdText(next);
+      const usd = parsePositiveNumber(next);
+      setAmount(usd > 0 && usdPrice > 0 ? floorToDecimals(usd / usdPrice, baseDecimals) : '');
+    },
+    [usdPrice, baseDecimals]
+  );
+  const sizeConversion = (() => {
+    if (side === 'sell') {
+      const usd = inUsd ? null : amountNum > 0 && usdPrice > 0 ? amountNum * usdPrice : 0;
+      return {
+        label: inUsd
+          ? `≈ ${amountNum > 0 ? floorToDecimals(amountNum, baseDecimals) : '0'} ${baseSymbol}`
+          : `≈ ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(usd ?? 0)}`,
+        onToggle: canUseUsd && usdPrice > 0
+          ? () => {
+              if (!inUsd) setUsdText(amountNum > 0 ? (amountNum * usdPrice).toFixed(2) : '');
+              setUsdMode(!inUsd);
+            }
+          : undefined,
+        toggleLabel: inUsd ? `Enter size in ${baseSymbol}` : 'Enter size in US dollars',
+      };
+    }
+    // Buying spends myUSD (dollars already): show what it buys.
+    return {
+      label: `≈ ${amountNum > 0 && usdPrice > 0 ? floorToDecimals(amountNum / usdPrice, baseDecimals) : '0'} ${baseSymbol}`,
+    };
+  })();
 
   const applyPercent = useCallback(
     (pct: number) => {
@@ -369,10 +429,11 @@ export function TradeOrderPanel({
         <OrderInput
           id={amountInputId}
           label="Size"
-          value={amount}
-          onChange={setAmount}
-          symbol={spendSymbol}
-          inputLabel={`Order size in ${spendSymbol}`}
+          value={inUsd ? usdText : amount}
+          onChange={inUsd ? onUsdChange : setAmount}
+          symbol={inUsd ? 'USD' : spendSymbol}
+          inputLabel={`Order size in ${inUsd ? 'US dollars' : spendSymbol}`}
+          conversion={sizeConversion}
         />
       </div>
 
@@ -385,7 +446,12 @@ export function TradeOrderPanel({
             size="sm"
             disabled={pct !== 0 && pctDisabled}
             className="h-10 lg:h-8 rounded-md border-trade-shell bg-transparent px-0 text-xs font-medium text-muted-foreground hover:bg-muted/40 hover:text-foreground"
-            onClick={() => (pct === 0 ? setAmount('') : applyPercent(pct))}
+            onClick={() => {
+              // Percent buttons fill the size in the coin, so leave dollar entry.
+              setUsdMode(false);
+              if (pct === 0) setAmount('');
+              else applyPercent(pct);
+            }}
           >
             {pct === 100 ? 'Max' : `${pct}%`}
           </Button>

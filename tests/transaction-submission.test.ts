@@ -79,8 +79,9 @@ test('app transactions carry a validity window that outlives a reviewed quote', 
   assert.equal(expiration?.ValidDuring?.maxEpoch, String(CURRENT_EPOCH + TX_EXPIRATION_EPOCHS));
   assert.equal(expiration?.ValidDuring?.chain, GENESIS_DIGEST);
   assert.equal(typeof expiration?.ValidDuring?.nonce, 'number');
-  // 60s epochs: the SDK default (+1) expires across a create+register or quote review.
-  assert.ok(TX_EXPIRATION_EPOCHS > 1);
+  // The network rejects ValidDuring windows wider than one epoch ("max_epoch must be at most
+  // min_epoch + 1"), so the window is the current epoch and the next.
+  assert.equal(TX_EXPIRATION_EPOCHS, 1);
 });
 
 test('expiration widens against the node epoch and never blocks a trade on a read failure', async () => {

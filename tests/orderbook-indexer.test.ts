@@ -299,7 +299,7 @@ test('trade mappers accept the live server base_volume, type, and millisecond ti
   assert.equal(userRow.side, 'buy');
   assert.equal(userRow.feeType, 'MYUSD');
   assert.equal(userRow.baseVolume, '4');
-  assert.equal(userRow.quoteVolume, '10');
+  assert.equal(userRow.quoteVolume, '10.00'); // dollar totals read in cents
   assert.notEqual(userRow.time, '—');
 });
 

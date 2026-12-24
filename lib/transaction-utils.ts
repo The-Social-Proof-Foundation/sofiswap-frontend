@@ -129,7 +129,8 @@ export interface ExecuteTransactionWithSmartGasParams {
  * epoch — or a retry of the same digest — is rejected as `Transaction Expired { k#… }`.
  * A wider window plus a fresh nonce keeps Enable trading and reviewed quotes executable.
  */
-export const TX_EXPIRATION_EPOCHS = 10;
+/** The network rejects a ValidDuring window wider than one epoch ("max_epoch must be at most min_epoch + 1"). */
+export const TX_EXPIRATION_EPOCHS = 1;
 
 /** How many times a submission is rebuilt after the chain rejects it as stale. */
 export const MAX_SUBMISSION_ATTEMPTS = 2;

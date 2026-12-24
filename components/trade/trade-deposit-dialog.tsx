@@ -13,7 +13,8 @@ import { useMySocialAuth } from '@/hooks/useMySocialAuth';
 import { useTradeFunds } from '@/hooks/useTradeFunds';
 import { useOrderbookMarketTicker } from '@/hooks/useOrderbookMarketTicker';
 import { marketDisplayPrice } from '@/lib/orderbook-indexer/ticker';
-import { TradeAmountEntry, type AmountUnit } from '@/components/trade/trade-amount-entry';
+import { floorToDecimals, TradeAmountEntry, type AmountUnit } from '@/components/trade/trade-amount-entry';
+import { orderbookCoinsForSdkNetwork } from '@/lib/orderbook/sdk-surface';
 import { TokenMark, assetName } from '@/components/trade/token-mark';
 import { useTradingSetupStatus } from '@/hooks/useTradingSetupStatus';
 import { orderbookTradingNetwork } from '@/lib/orderbook/config';
@@ -87,10 +88,13 @@ export function TradeDepositDialog({
     return market ? marketDisplayPrice(market) : null;
   };
   const activePrice = priceOf(activeCoinKey);
+  // Decimal places the coin supports, from its scale (ETH and BTC: 8, MySo: 9, myUSD: 6).
+  const activeScalar = orderbookCoinsForSdkNetwork(currentNetwork)[activeCoinKey]?.scalar ?? 1e9;
+  const activeDecimals = Math.max(0, Math.round(Math.log10(activeScalar)));
   const typed = Number(amount);
-  // Dollar entry is converted to coin units; nine decimals is the finest any of these coins carry.
+  // Dollar entry is converted to coin units, rounded down to what the coin supports.
   const amountNum =
-    unit === 'usd' ? (activePrice ? Number((typed / activePrice).toFixed(9)) : NaN) : typed;
+    unit === 'usd' ? (activePrice ? Number(floorToDecimals(typed / activePrice, activeDecimals)) : NaN) : typed;
   const canSubmit =
     !isSubmitting &&
     !tradingSetup.isLoading &&
@@ -253,6 +257,7 @@ export function TradeDepositDialog({
             priceUsd={activePrice}
             disabled={isDisabled}
             autoFocus
+            decimals={activeDecimals}
             error={overLimit ? `Not enough ${activeSymbol} for this ${mode}` : null}
           />
         </div>
@@ -280,8 +285,7 @@ export function TradeDepositDialog({
                 if (activeFunds == null || activeFunds <= 0) return;
                 setUnit('token');
                 // Round down so MAX never asks for a hair more than the balance.
-                const floored = Math.floor(activeFunds * 1e9) / 1e9;
-                setAmount(floored.toLocaleString('en-US', { maximumFractionDigits: 9, useGrouping: false }));
+                setAmount(floorToDecimals(activeFunds, activeDecimals));
               }}
               className="shrink-0 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
             >

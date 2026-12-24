@@ -213,7 +213,12 @@ export function indexerTradeRowToUserHistory(
     fee: fee != null ? new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(fee) : '—',
     feeType,
     baseVolume: new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(size),
-    quoteVolume: new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 }).format(quoteVolume),
+    // Dollar totals read in cents (sub-cent totals keep their digits).
+    quoteVolume: new Intl.NumberFormat('en-US',
+      /^(MY)?USD[CT]?$/i.test(quoteSymbol) && Math.abs(quoteVolume) >= 0.01
+        ? { minimumFractionDigits: 2, maximumFractionDigits: 2 }
+        : { maximumFractionDigits: 6 }
+    ).format(quoteVolume),
   };
 }
 
@@ -305,7 +310,9 @@ export type FetchAccountTradeHistoryResult =
 export async function fetchAccountTradeHistory(input: {
   network: NetworkType;
   poolName: string;
-  balanceManagerId: string;
+  balanceManagerId?: string | null;
+  /** Digests of this wallet's wallet swaps; their fills are the trader's too (as taker). */
+  swapDigests?: Set<string>;
   limit?: number;
   signal?: AbortSignal;
 }): Promise<FetchAccountTradeHistoryResult> {
@@ -313,6 +320,64 @@ export async function fetchAccountTradeHistory(input: {
   if (!base) {
     return { ok: false, error: orderbookIndexerNotConfiguredMessage() };
   }
+  const managerRows = input.balanceManagerId
+    ? await fetchAccountManagerTrades({ ...input, base, balanceManagerId: input.balanceManagerId })
+    : ({ ok: true, rows: [] } as const);
+  if (!managerRows.ok) return managerRows;
+  const swapRows = input.swapDigests?.size
+    ? await fetchWalletSwapTrades({ base, poolName: input.poolName, digests: input.swapDigests, signal: input.signal })
+    : [];
+
+  // One list, newest first, each fill once (a swap can also match the manager query).
+  const seen = new Set<string>();
+  const merged = [...managerRows.rows, ...swapRows]
+    .filter(({ row }) => {
+      const id = String(row.event_digest ?? row.trade_id ?? '');
+      if (!id) return true;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    })
+    .sort((a, b) => (coerceFiniteNumber(b.row.timestamp) ?? 0) - (coerceFiniteNumber(a.row.timestamp) ?? 0));
+  const rows: UserTradeHistoryRow[] = [];
+  for (const { row, managerId } of merged) {
+    const mapped = indexerTradeRowToUserHistory(row, input.poolName, managerId);
+    if (mapped) rows.push(mapped);
+  }
+  return { ok: true, data: rows };
+}
+
+type OwnedTradeRow = { row: Record<string, unknown>; managerId: string };
+
+/** Fills whose transaction is one of this wallet's swaps; the trader is the taker. Best effort. */
+async function fetchWalletSwapTrades(input: {
+  base: string;
+  poolName: string;
+  digests: Set<string>;
+  signal?: AbortSignal;
+}): Promise<OwnedTradeRow[]> {
+  try {
+    const url = buildPoolTradesUrl(input.base, input.poolName, { limit: 200 });
+    const res = await fetch(url, { signal: input.signal, cache: 'no-store' });
+    if (!res.ok) return [];
+    return parseTradesRawRows(await res.json())
+      .filter((row) => input.digests.has(String(row.digest ?? '')))
+      .map((row) => ({ row, managerId: String(row.taker_balance_manager_id ?? row.takerBalanceManagerId ?? '') }));
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') throw e;
+    return [];
+  }
+}
+
+async function fetchAccountManagerTrades(input: {
+  network: NetworkType;
+  base: string;
+  poolName: string;
+  balanceManagerId: string;
+  limit?: number;
+  signal?: AbortSignal;
+}): Promise<{ ok: true; rows: OwnedTradeRow[] } | { ok: false; error: string }> {
+  const base = input.base;
 
   const url = buildPoolTradesUrl(base, input.poolName, {
     limit: input.limit ?? DEFAULT_POOL_TRADES_LIMIT,
@@ -336,7 +401,7 @@ export async function fetchAccountTradeHistory(input: {
       /pool/i.test(body) &&
       /not\s+found/i.test(body)
     ) {
-      return { ok: true, data: [] };
+      return { ok: true, rows: [] };
     }
     const hint = body ? ` — ${body.slice(0, 200)}` : '';
     return { ok: false, error: `Indexer returned ${res.status}${hint}` };
@@ -349,11 +414,6 @@ export async function fetchAccountTradeHistory(input: {
     return { ok: false, error: 'Indexer response was not valid JSON.' };
   }
 
-  const rawRows = parseTradesRawRows(json);
-  const rows: UserTradeHistoryRow[] = [];
-  for (const r of rawRows) {
-    const mapped = indexerTradeRowToUserHistory(r, input.poolName, input.balanceManagerId);
-    if (mapped) rows.push(mapped);
-  }
-  return { ok: true, data: rows };
+  const balanceManagerId = input.balanceManagerId;
+  return { ok: true, rows: parseTradesRawRows(json).map((row) => ({ row, managerId: balanceManagerId })) };
 }

@@ -6,15 +6,22 @@ import { cn } from '@/lib/utils';
 export type AmountUnit = 'token' | 'usd';
 
 const usdFormat = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const tokenFormat = new Intl.NumberFormat('en-US', { maximumFractionDigits: 9 });
 
-/** Keeps digits and one decimal point. */
-export function sanitizeAmountInput(raw: string): string {
+/** Keeps digits and one decimal point, and at most `maxDecimals` digits after it. */
+export function sanitizeAmountInput(raw: string, maxDecimals = 18): string {
   let s = raw.replace(/[^0-9.]/g, '');
   const i = s.indexOf('.');
-  if (i !== -1) s = `${s.slice(0, i + 1)}${s.slice(i + 1).replace(/\./g, '')}`;
+  if (i !== -1) s = `${s.slice(0, i + 1)}${s.slice(i + 1).replace(/\./g, '').slice(0, maxDecimals)}`;
   if (s.startsWith('.')) s = `0${s}`;
   return s;
+}
+
+/** `value` rounded down to `decimals` places, as plain digits (never more than the coin supports). */
+export function floorToDecimals(value: number, decimals: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0';
+  const factor = 10 ** decimals;
+  const floored = Math.floor(value * factor + 1e-6) / factor;
+  return floored.toLocaleString('en-US', { maximumFractionDigits: decimals, useGrouping: false });
 }
 
 /** Shrinks the headline as the number grows, so long amounts still fit on one line. */
@@ -40,6 +47,7 @@ export function TradeAmountEntry({
   error,
   autoFocus,
   id,
+  decimals = 9,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -51,6 +59,8 @@ export function TradeAmountEntry({
   error?: string | null;
   autoFocus?: boolean;
   id?: string;
+  /** Decimal places the coin supports (ETH and BTC: 8). */
+  decimals?: number;
 }) {
   const typed = Number(value) || 0;
   const canSwap = priceUsd != null && priceUsd > 0;
@@ -60,7 +70,7 @@ export function TradeAmountEntry({
         ? usdFormat.format(typed * priceUsd)
         : null
       : canSwap
-        ? `${tokenFormat.format(typed / priceUsd)} ${symbol}`
+        ? `${floorToDecimals(typed / priceUsd, decimals)} ${symbol}`
         : null;
   const [whole, fraction] = value.split('.');
 
@@ -90,7 +100,7 @@ export function TradeAmountEntry({
             value={value}
             placeholder="0.00"
             disabled={disabled}
-            onChange={(e) => onValueChange(sanitizeAmountInput(e.target.value))}
+            onChange={(e) => onValueChange(sanitizeAmountInput(e.target.value, unit === 'usd' ? 2 : decimals))}
             className="w-full bg-transparent text-transparent caret-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
           />
         </div>
@@ -103,7 +113,7 @@ export function TradeAmountEntry({
           const next: AmountUnit = unit === 'token' ? 'usd' : 'token';
           if (typed > 0) {
             const converted = next === 'usd' ? typed * priceUsd : typed / priceUsd;
-            onValueChange(next === 'usd' ? converted.toFixed(2) : String(Number(converted.toFixed(9))));
+            onValueChange(next === 'usd' ? converted.toFixed(2) : floorToDecimals(converted, decimals));
           }
           onUnitChange(next);
         }}

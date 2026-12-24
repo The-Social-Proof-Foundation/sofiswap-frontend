@@ -118,7 +118,13 @@ export function TradeHistoryPanel({
                     {withCurrency(formatOrderBookAmount(trade.size, 8), base)}
                   </td>
                   <td className="px-2 text-center font-sans">
-                    {withCurrency(formatOrderBookAmount(trade.quoteVolume, 6, 2), quote)}
+                    {/* A dollar total reads in cents; sub-cent totals keep their digits. */}
+                    {withCurrency(
+                      isUsdQuoteSymbol(quote) && Math.abs(trade.quoteVolume) >= 0.01
+                        ? cents.format(trade.quoteVolume)
+                        : formatOrderBookAmount(trade.quoteVolume, 6, 2),
+                      quote
+                    )}
                   </td>
                   <td className="py-1 pl-2 pr-4 text-right text-muted-foreground">
                     {trade.timestampMs == null ? '—' : timeFormat.format(trade.timestampMs)}

@@ -4,6 +4,7 @@ import { tokenImage } from './token-mark';
 import { Check, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
 import Marquee from 'react-fast-marquee';
+import { RollingNumber } from '@/components/ui/rolling-number';
 import { useMemo, useState } from 'react';
 
 import { TradeOrderbookStatusIndicator } from '@/components/trade/trade-orderbook-status-indicator';
@@ -189,7 +190,8 @@ function MarketMarqueeItem({ row }: { row: TickerRow }) {
     >
       <TickerThumb src={row.avatarSrc} symbol={row.symbol} shape={row.avatarShape} />
       <span className="font-semibold leading-none tracking-wide text-[#e0e0e0]">{row.symbol}</span>
-      <span className="font-medium leading-none text-[#b9c1bc]">{priceLabel}</span>
+      {/* Live updates roll the digits to their new value. */}
+      <RollingNumber value={priceLabel} className="font-medium text-[#b9c1bc]" />
       <span
         className={cn(
           'inline-flex shrink-0 items-center gap-0.5 text-[11px] font-medium leading-none tabular-nums',
@@ -198,7 +200,7 @@ function MarketMarqueeItem({ row }: { row: TickerRow }) {
         title="24h price change"
       >
         {trend ? <VolumeTrendGlyph trend={trend} /> : null}
-        {changeLabel}
+        <RollingNumber value={changeLabel} />
       </span>
     </Link>
   );
@@ -299,7 +301,7 @@ export function TradeMarketTicker({ className }: { className?: string }) {
       <div className="trade-marquee-edge-mask flex min-h-0 min-w-0 flex-1 items-center justify-start overflow-hidden self-stretch">
         {hasLiveData ? (
           <Marquee
-            speed={16}
+            speed={22}
             gradient={false}
             pauseOnHover
             autoFill

@@ -93,7 +93,7 @@ test('sponsored native deposit resolves sender coins, never sponsor gas, and pin
   const expiration = captured!.expiration as { ValidDuring?: { minEpoch?: string; maxEpoch?: string; chain?: string } } | null;
   assert.equal(expiration?.ValidDuring?.chain, GENESIS_DIGEST);
   assert.equal(expiration?.ValidDuring?.minEpoch, '42');
-  assert.equal(expiration?.ValidDuring?.maxEpoch, '52');
+  assert.equal(expiration?.ValidDuring?.maxEpoch, '43');
 });
 
 test('limit buys, market sells, and cancel use discovered pool and manager objects', async () => {

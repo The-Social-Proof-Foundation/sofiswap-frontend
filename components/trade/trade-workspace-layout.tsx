@@ -33,6 +33,7 @@ import { executeCancelPoolOrder } from '@/lib/tx/cancel-order';
 import { executePlaceLimitOrder } from '@/lib/tx/place-limit-order';
 import { executePlaceMarketOrder } from '@/lib/tx/place-market-order';
 import { executeWalletSwap } from '@/lib/tx/swap-from-wallet';
+import { recordWalletSwapDigest } from '@/lib/trade/wallet-swap-digests';
 import { useTradeFunds } from '@/hooks/useTradeFunds';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
 import { generateClientOrderId } from '@/lib/trade/order-placement-utils';
@@ -145,11 +146,12 @@ function OpenTradesSection({
   } = useAccountTradeHistory({
     poolName,
     balanceManagerId: tradingSetup.primaryBalanceManagerId,
+    owner: displayAddress,
     enabled:
       myTradesTabActive &&
       isAuthenticated &&
       !authLoading &&
-      Boolean(tradingSetup.primaryBalanceManagerId),
+      Boolean(tradingSetup.primaryBalanceManagerId || displayAddress),
   });
 
   // Trigger refresh when the parent signals a trade/deposit completed.
@@ -189,15 +191,16 @@ function OpenTradesSection({
       ) : undefined;
 
     return [
-      { id: 'open-orders', label: 'Limit Orders' },
+      { id: 'open-orders', label: 'Open Orders' },
       {
         id: 'my-trades',
-        label: 'Market Trades',
+        label: 'My Trades',
         suffix: myTradesSuffix,
       },
       {
+        // Every fill in this market, not just the trader's.
         id: 'trade-history',
-        label: 'Trade History',
+        label: 'Market Trades',
         suffix: tradeHistorySuffix,
       },
     ];
@@ -626,7 +629,7 @@ function SwappingInputsSection({
       setIsSubmitting(true);
       try {
         if (fromWallet) {
-          await executeWalletSwap({
+          const swap = await executeWalletSwap({
             network: currentNetwork,
             obNet: tradeOb,
             poolKey: poolName.trim(),
@@ -635,6 +638,8 @@ function SwappingInputsSection({
             sender: displayAddress,
             signer: keypair,
           });
+          // Its fills go through a one-off manager; the digest is how My Trades finds them.
+          recordWalletSwapDigest(currentNetwork, displayAddress, swap.digest);
         } else if (input.orderType === 'limit') {
           await executePlaceLimitOrder({
             network: currentNetwork,
