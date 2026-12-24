@@ -11,6 +11,7 @@ import { scalarToBigInt } from '@/lib/spt/amounts';
 import { firstMediaUrl } from '@/lib/spt/media';
 import { readSptPoolState, readSptRules, resolveLiveSptPoolId, type SptPoolState, type SptRules } from '@/lib/spt/pool-state';
 import {
+  creatorRingPercent,
   mapSocialProofTokenPageToWorkspace,
   type MappedSocialProofTokenWorkspace,
 } from '@/lib/social-proof-token-map-workspace';
@@ -23,6 +24,7 @@ export type PostSptSubject = {
   createdAt: number;
   enableSpt: boolean;
   sptId: string | null;
+  platformId?: string | null;
   revenueManifest?: { usesEscrowRedirect: boolean } | null;
   ownerProfile: {
     address: string;
@@ -36,6 +38,8 @@ export type PostSptSubject = {
   } | null;
 };
 
+type PlatformRow = { platformId?: string | null; name?: string | null };
+
 export type PostSptPageResult = {
   rules?: SptRules;
   chainState?: SptPoolState | null;
@@ -46,13 +50,14 @@ export type PostSptPageResult = {
   reservationHolders: SocialProofTokenPagePoolReservationHolder[];
   reservationPoolId: string | null;
   configuration: SocialProofTokenPageConfiguration | null;
+  platforms?: PlatformRow[];
   errors?: Array<{ message: string }>;
 };
 
 export const RESOLVE_POST_SPT_QUERY = /* GraphQL */ `
   query SofiSwapResolvePostSpt($postId: ID!) {
     post(id: $postId) {
-      postId owner content mediaUrls createdAt enableSpt sptId
+      postId owner content mediaUrls createdAt enableSpt sptId platformId
       revenueManifest { usesEscrowRedirect }
       ownerProfile {
         address username displayName profilePhoto bio followersCount followingCount postCount
@@ -73,7 +78,7 @@ export const POST_SPT_DETAIL_QUERY = /* GraphQL */ `
     $limit: Int!
   ) {
     post(id: $postId) {
-      postId owner content mediaUrls createdAt enableSpt sptId
+      postId owner content mediaUrls createdAt enableSpt sptId platformId
       revenueManifest { usesEscrowRedirect }
       ownerProfile {
         address username displayName profilePhoto bio followersCount followingCount postCount
@@ -83,6 +88,7 @@ export const POST_SPT_DETAIL_QUERY = /* GraphQL */ `
       profileId displayName address username bio website profilePhoto coverPhoto
       followersCount followingCount postCount reservationPoolAddress
       selectedBadge { badgeId badgeName badgeIconUrl badgeMediaUrl badgeType }
+      socialProofToken { isActive reservationPercentage }
     }
     sptPool(id: $poolId) @include(if: $includePool) {
       poolId tokenType price priceChange24H marketCap totalSupply volume24H
@@ -131,6 +137,7 @@ export const POST_SPT_DETAIL_QUERY = /* GraphQL */ `
         socialProofToken { reservationPercentage reservationStatus }
       }
     }
+    platforms(approvedOnly: true, limit: 100, offset: 0) { platformId name }
     sptConfiguration {
       updatedBy postThreshold profileThreshold maxIndividualReservationBps
       maxIndividualReservationAmountProfile maxIndividualReservationAmountPost totalFeeBps
@@ -182,6 +189,7 @@ export async function fetchPostSptPage(input: {
     sptPool?: SocialProofTokenPageSptPool | null;
     reservationHolders?: SocialProofTokenPagePoolReservationHolder[] | null;
     sptConfiguration?: SocialProofTokenPageConfiguration | null;
+    platforms?: PlatformRow[] | null;
   }>({
     query: POST_SPT_DETAIL_QUERY,
     variables: {
@@ -207,8 +215,17 @@ export async function fetchPostSptPage(input: {
     reservationHolders: detail.data?.reservationHolders ?? pool?.reservationHolders ?? [],
     reservationPoolId: reservationPoolId || poolReservationId,
     configuration: detail.data?.sptConfiguration ?? null,
+    platforms: detail.data?.platforms ?? [],
     errors: [...(resolved.errors ?? []), ...(detail.errors ?? [])],
   };
+}
+
+/** Matched by name among approved platforms, so no per-network DripDrop ID is needed. */
+function isDripDropPost(post: PostSptSubject, platforms: readonly PlatformRow[] = []): boolean {
+  const id = post.platformId?.trim().toLowerCase();
+  if (!id) return false;
+  const platform = platforms.find((row) => row.platformId?.trim().toLowerCase() === id);
+  return platform?.name?.toLowerCase().replace(/[\s_-]+/g, '') === 'dripdrop';
 }
 
 function percentage(total: bigint, threshold: bigint): number {
@@ -237,7 +254,7 @@ export function mapPostSptPageToWorkspace(
     bio: post.content,
     website: null,
     profilePhoto: post.ownerProfile?.profilePhoto ?? result.ownerProfile?.profilePhoto ?? null,
-    coverPhoto: firstMediaUrl(post.mediaUrls) ?? result.ownerProfile?.coverPhoto ?? null,
+    coverPhoto: result.ownerProfile?.coverPhoto ?? null,
     followersCount: post.ownerProfile?.followersCount ?? null,
     followingCount: post.ownerProfile?.followingCount ?? null,
     postCount: post.ownerProfile?.postCount ?? null,
@@ -293,9 +310,55 @@ export function mapPostSptPageToWorkspace(
       address: result.livePool?.poolId ?? result.reservationPoolId ?? post.postId,
     },
     creatorDisplayName: creator,
+    postMediaUrl: firstMediaUrl(post.mediaUrls),
+    isDripDropPost: isDripDropPost(post, result.platforms),
+    // The side card shows the creator, so its ring is their profile token, not this post's.
+    creatorRingPercent: creatorRingPercent(result.ownerProfile?.socialProofToken),
+    createdAtMs: post.createdAt > 1e12 ? post.createdAt : post.createdAt * 1000,
     subjectObjectId: post.postId,
     ownerAddress: post.owner,
     tokenType: 'Post',
     tokenTypeCode: 2,
   };
+}
+
+export type PostEngagement = {
+  likes: number;
+  comments: number;
+  reposts: number;
+  tipsMyso: number;
+};
+
+const POST_ENGAGEMENT_QUERY = /* GraphQL */ `
+  query SofiSwapPostEngagement($postId: ID!) {
+    post(id: $postId) { reactionCount commentCount repostCount totalTipVolume }
+  }
+`;
+
+/** Likes, comments, reposts and tips for a post SPT, as iOS shows them. Null when unavailable. */
+export async function fetchPostEngagement(
+  network: NetworkType,
+  postId: string
+): Promise<PostEngagement | null> {
+  try {
+    const result = await getMySoGraphQLClient(network).query<{
+      post?: {
+        reactionCount?: number | null;
+        commentCount?: number | null;
+        repostCount?: number | null;
+        totalTipVolume?: string | number | null;
+      } | null;
+    }>({ query: POST_ENGAGEMENT_QUERY, variables: { postId } });
+    const post = result.data?.post;
+    if (!post) return null;
+    const tips = Number(post.totalTipVolume ?? 0);
+    return {
+      likes: Math.max(0, post.reactionCount ?? 0),
+      comments: Math.max(0, post.commentCount ?? 0),
+      reposts: Math.max(0, post.repostCount ?? 0),
+      tipsMyso: Number.isFinite(tips) ? tips / 1e9 : 0,
+    };
+  } catch {
+    return null;
+  }
 }

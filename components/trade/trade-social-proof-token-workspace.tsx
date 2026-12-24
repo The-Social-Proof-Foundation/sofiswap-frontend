@@ -1,6 +1,7 @@
 'use client';
 
-import { SptAvatarRing } from './spt-avatar-ring';
+import Link from 'next/link';
+
 
 /**
  * Social proof token detail shell: pass token, stats, trades, reservations, and chart
@@ -29,20 +30,12 @@ import { SlidingSegmentTabs, type SlidingSegmentItem } from '@/components/ui/sli
 import { Tabs, type UnderlineTabItem } from '@/components/ui/tabs';
 import { cn } from '@/lib/utils';
 import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from 'recharts';
-import {
-  ArrowDown,
-  ArrowDownUp,
-  ChevronDown,
-  Globe,
-  Layers,
-  Loader2,
-  RefreshCw,
-  Lock,
-} from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowDownUp, ChevronDown, ChevronRight, Globe, Layers, Loader2, Lock, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useReducedMotion } from 'framer-motion';
 import { toast } from 'sonner';
 
-import { buildMysocialWalletExplorerHref } from '@/lib/mysocial-wallet-explorer';
+import { buildMysocialTransactionExplorerHref, buildMysocialWalletExplorerHref } from '@/lib/mysocial-wallet-explorer';
 import { resolveSptSidePanelMode } from '@/lib/spt-reservation-ui-policy';
 import {
   tradeSptEmptyAsideClass,
@@ -64,6 +57,25 @@ import {
   parseDisplayAmountToBaseUnits,
 } from '@/lib/spt/amounts';
 import { getMySoJsonRpcClient } from '@/lib/myso-client';
+import { fetchPostEngagement, type PostEngagement } from '@/lib/graphql/post-spt-page';
+import { useOrderbookMarketTicker } from '@/hooks/useOrderbookMarketTicker';
+import { marketDisplayPrice } from '@/lib/orderbook-indexer/ticker';
+import {
+  CopyAddress,
+  DottedRow,
+  SptReservationChart,
+  SptReservationHeadline,
+  SptTokenThumb,
+  SptTopHolders,
+  Unit,
+  formatMyso,
+  formatUsd,
+  type TopHolder,
+} from '@/components/trade/spt-token-overview';
+import { chartAvatarDots, type ChartTrade } from '@/components/trade/spt-chart-avatars';
+import { useSptChartTraders } from '@/hooks/useSptChartTraders';
+import { useReservationTransactions } from '@/hooks/useReservationTransactions';
+import { useSptReservationHistory } from '@/hooks/useSptReservationHistory';
 import { readSptRules } from '@/lib/spt/pool-state';
 import {
   executeBuySpt,
@@ -72,6 +84,8 @@ import {
   executeReserveSpt,
   executeSellSpt,
   executeWithdrawSptReservation,
+  estimateReserveSptGas,
+  estimateWithdrawSptGas,
   findOwnedSocialToken,
   friendlySptTransactionError,
   resolvePostTransactionContext,
@@ -163,6 +177,11 @@ export type ReservationHistoryRow = {
   allocated: string;
   received: string;
   status: 'filled' | 'partial' | 'pending';
+  /** Reserver wallet, numeric MySo amount and profile, for the chart and top holders. */
+  address?: string;
+  amountMyso?: number;
+  photo?: string | null;
+  username?: string | null;
 };
 
 const chartConfig = {
@@ -382,88 +401,6 @@ function TokenAvatar({
   );
 }
 
-function SptHeaderAvatarFace({
-  photoUrl,
-  symbol,
-}: {
-  photoUrl: string | null;
-  symbol: string;
-}) {
-  const src = photoUrl?.trim();
-  if (src) {
-    return (
-      <Image
-        src={src}
-        alt=""
-        width={96}
-        height={96}
-        className="size-full object-cover"
-        unoptimized
-      />
-    );
-  }
-  return (
-    <TokenAvatar
-      symbol={symbol}
-      className="size-full min-h-0 min-w-0 rounded-full border-0 bg-gradient-to-br from-zinc-700/90 to-zinc-900 text-base shadow-none ring-0 sm:text-lg"
-    />
-  );
-}
-
-function WorkspaceHeaderAvatar({
-  symbol,
-  photoUrl,
-  className,
-  reservationFillPercent,
-}: {
-  symbol: string;
-  photoUrl?: string | null;
-  className?: string;
-  /** When set (0–100), draws a reservation progress ring; omit for plain avatar. */
-  reservationFillPercent?: number | null;
-}) {
-  const showRing = reservationFillPercent != null;
-  const pct = showRing ? Math.min(100, Math.max(0, reservationFillPercent)) : 0;
-
-  if (!showRing) {
-    return (
-      <div
-        className={cn(
-          'relative flex size-16 shrink-0 rounded-full bg-background p-px shadow-sm ring-1 ring-border sm:size-[4.25rem]',
-          className
-        )}
-      >
-        <div
-          className={cn(
-            'relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-full',
-            'shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] ring-1 ring-border/70'
-          )}
-        >
-          <SptHeaderAvatarFace photoUrl={photoUrl ?? null} symbol={symbol} />
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className={cn(
-        'shrink-0 rounded-full bg-background p-1 shadow-sm ring-1 ring-border',
-        className
-      )}
-    >
-      <div className="relative h-[5.5rem] w-[5.5rem] sm:h-[5.75rem] sm:w-[5.75rem]">
-        <div className="absolute inset-[7%]">
-          <SptAvatarRing photo={photoUrl} percent={pct} size={86} stroke={3.5} />
-        </div>
-        <div className="absolute inset-[13px] flex overflow-hidden rounded-full bg-background ring-1 ring-border sm:inset-[14px]">
-          <SptHeaderAvatarFace photoUrl={photoUrl ?? null} symbol={symbol} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function SptWorkspacePriceBand({
   formattedUsdPrice,
   isReservationPhase,
@@ -519,6 +456,7 @@ function SptProfileIdentityCard({
   coverPhotoUrl: string | null;
   profilePhotoUrl: string | null;
   profileRibbon: SocialProofProfileRibbon | null;
+  /** The creator's profile-token ring (0–100); null draws no ring. */
   reservationFillPercent?: number | null;
   className?: string;
 }) {
@@ -527,7 +465,6 @@ function SptProfileIdentityCard({
   const rawUser = profileRibbon?.username?.trim();
   const username = rawUser?.replace(/^@/, '') ?? null;
   const profileAddress = profileRibbon?.profileAddress?.trim() ?? null;
-  const sym = displaySymbol !== '—' ? displaySymbol : null;
   const showFollowStats =
     profileRibbon?.followersCount != null || profileRibbon?.followingCount != null;
   const coverSrc = coverPhotoUrl?.trim();
@@ -541,7 +478,7 @@ function SptProfileIdentityCard({
         className
       )}
     >
-      <div className="relative h-[3.5rem] w-full shrink-0 bg-muted/40 sm:h-[6rem]">
+      <div className="relative h-28 w-full shrink-0 bg-muted/40 sm:h-32">
         {coverSrc ? (
           <Image
             src={coverSrc}
@@ -558,71 +495,55 @@ function SptProfileIdentityCard({
           />
         )}
       </div>
-      <div className="min-w-0 pb-3 pl-0 pr-1.5 pt-1 sm:pb-4 sm:pr-2 sm:pt-1.5">
-        <div className="flex min-w-0 items-start justify-between gap-0.5 sm:gap-1">
-          <div className="flex min-w-0 flex-1 items-start gap-0.5 sm:gap-1">
-            <WorkspaceHeaderAvatar
-              photoUrl={profilePhotoUrl}
-              symbol={sym || (headline.slice(0, 2).toUpperCase() || 'SP')}
-              reservationFillPercent={reservationFillPercent}
-              className={cn(
-                'shrink-0',
-                reservationFillPercent != null
-                  ? '-mt-[3.5rem] sm:-mt-[3.75rem]'
-                  : '-mt-[2.375rem] sm:-mt-[2.625rem]'
-              )}
+      <div className="min-w-0 px-5 pb-5">
+        <div className="flex items-end justify-between gap-3">
+          {/* A dark disc behind the ring keeps its track readable over the cover photo, as on the nav bar. */}
+          <div className="-mt-12 shrink-0 rounded-full bg-background">
+            <SptTokenThumb
+              post={false}
+              src={profilePhotoUrl}
+              percent={reservationFillPercent ?? null}
+              size={96}
+              alt={headline}
             />
-            <div className="min-w-0 flex-1 text-left">
-              <div className="flex min-w-0 items-center justify-between gap-1 sm:gap-1.5">
-                <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-1 gap-y-0.5 sm:gap-x-1.5">
-                  <h1 className="min-w-0 text-lg font-medium leading-tight tracking-tight text-foreground sm:text-xl">
-                    {headline}
-                  </h1>
-                  {username ? (
-                    <span className="shrink-0 text-sm leading-tight text-muted-foreground">
-                      @
-                      {username}
-                    </span>
-                  ) : null}
-                  {sym ? (
-                    <span className="shrink-0 rounded-md bg-muted/60 px-1.5 py-0.5 text-[11px] font-medium leading-none text-muted-foreground">
-                      {sym}
-                    </span>
-                  ) : null}
-                </div>
-              </div>
-
-              {profileAddress ? (
-                <div className="mt-1 max-w-md min-w-0">
-                  <ProfileMenuWalletCopyRow address={profileAddress} />
-                </div>
-              ) : null}
-
-              {showFollowStats && profileRibbon ? (
-                <div className="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-sm">
-                  {profileRibbon.followersCount != null ? (
-                    <p className="inline-flex items-baseline gap-1 leading-snug">
-                      <span className="font-semibold tabular-nums text-primary">
-                        {profileRibbon.followersCount.toLocaleString()}
-                      </span>
-                      <span className="text-muted-foreground">followers</span>
-                    </p>
-                  ) : null}
-                  {profileRibbon.followingCount != null ? (
-                    <p className="inline-flex items-baseline gap-1 leading-snug">
-                      <span className="font-semibold tabular-nums text-primary">
-                        {profileRibbon.followingCount.toLocaleString()}
-                      </span>
-                      <span className="text-muted-foreground">following</span>
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
           </div>
-          <div className="shrink-0 self-start">
+          <div className="pb-1">
             <SptCreatorFollowButton targetAddress={profileAddress} />
           </div>
+        </div>
+
+        <div className="mt-3 min-w-0 space-y-1.5 text-left">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+            <h1 className="min-w-0 truncate text-xl font-medium leading-tight tracking-tight text-foreground">
+              {headline}
+            </h1>
+          </div>
+          {username ? <p className="text-sm leading-tight text-muted-foreground">@{username}</p> : null}
+          {profileAddress ? (
+            <div className="max-w-xs min-w-0">
+              <ProfileMenuWalletCopyRow address={profileAddress} />
+            </div>
+          ) : null}
+          {showFollowStats && profileRibbon ? (
+            <div className="flex flex-wrap items-baseline gap-x-4 gap-y-0.5 pt-0.5 text-sm">
+              {profileRibbon.followersCount != null ? (
+                <p className="inline-flex items-baseline gap-1 leading-snug">
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {profileRibbon.followersCount.toLocaleString()}
+                  </span>
+                  <span className="text-muted-foreground">followers</span>
+                </p>
+              ) : null}
+              {profileRibbon.followingCount != null ? (
+                <p className="inline-flex items-baseline gap-1 leading-snug">
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {profileRibbon.followingCount.toLocaleString()}
+                  </span>
+                  <span className="text-muted-foreground">following</span>
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </div>
@@ -632,21 +553,18 @@ function SptProfileIdentityCard({
 function AboutBlock({
   token,
   websiteUrl,
-  profileRibbon,
+  children,
 }: {
   token: SocialProofTokenMeta | undefined;
   websiteUrl?: string | null;
-  profileRibbon?: SocialProofProfileRibbon | null;
+  /** Engagement and detail rows, shown under the description. */
+  children?: ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [showToggle, setShowToggle] = useState(false);
   const aboutRef = useRef<HTMLParagraphElement>(null);
   const about = token?.about?.trim();
   const site = websiteUrl?.trim();
-  const profileAddress = profileRibbon?.profileAddress?.trim();
-  const blockExplorerHref = profileAddress
-    ? buildMysocialWalletExplorerHref(profileAddress)
-    : null;
 
   useEffect(() => {
     setExpanded(false);
@@ -676,7 +594,7 @@ function AboutBlock({
   return (
     <section className="space-y-3" aria-labelledby="spt-about-heading">
       <h2 id="spt-about-heading" className="text-sm font-semibold text-foreground">
-        About
+        Description
       </h2>
       {about ? (
         <div className="min-w-0 space-y-1">
@@ -702,31 +620,9 @@ function AboutBlock({
       ) : (
         <p className="text-sm text-muted-foreground">No description.</p>
       )}
-      <div className="flex flex-wrap gap-2 pt-0.5">
-        {blockExplorerHref ? (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-9 rounded-full border-0 bg-muted/50 px-4 font-normal shadow-none hover:bg-muted/70"
-            asChild
-          >
-            <a href={blockExplorerHref} target="_blank" rel="noopener noreferrer">
-              Block explorer
-            </a>
-          </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-9 rounded-full border-0 bg-muted/50 px-4 font-normal opacity-60 shadow-none"
-            disabled
-          >
-            Block explorer
-          </Button>
-        )}
-        {site ? (
+      {children}
+      {site ? (
+        <div className="flex flex-wrap gap-2 pt-1">
           <Button
             type="button"
             variant="secondary"
@@ -735,78 +631,139 @@ function AboutBlock({
             asChild
           >
             <a href={site} target="_blank" rel="noopener noreferrer">
-              <Globe className="size-3.5 opacity-70" strokeWidth={1.75} />
+              <Globe className="h-3.5 w-3.5 opacity-70" strokeWidth={1.75} />
               Website
             </a>
           </Button>
-        ) : (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-9 gap-2 rounded-full border-0 bg-muted/50 px-4 font-normal opacity-60 shadow-none"
-            disabled
-          >
-            <Globe className="size-3.5 opacity-70" strokeWidth={1.75} />
-            Website
-          </Button>
-        )}
-      </div>
+        </div>
+      ) : null}
     </section>
   );
 }
 
-function TradeHistoryTable({ rows }: { rows: TradeHistoryRow[] }) {
+/** Activity tables keep at least this many rows of height, so a short list doesn't collapse. */
+const MIN_ACTIVITY_ROWS = 6;
+
+type ActivityProfile = { name: string; photo: string | null };
+
+/** Avatar and display name for a wallet, falling back to the short address. */
+function WalletCell({
+  address,
+  name,
+  photo,
+  linked = true,
+}: {
+  address: string | null | undefined;
+  name?: string | null;
+  photo?: string | null;
+  /** Off where the whole row is already a link. */
+  linked?: boolean;
+}) {
+  if (!address) return <span className="text-muted-foreground">—</span>;
+  const label = name && !name.startsWith('0x') ? name : truncateAddress(address);
+  const content = (
+    <>
+      <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full border border-border bg-muted">
+        {photo ? <Image src={photo} alt="" fill sizes="24px" className="object-cover" unoptimized /> : null}
+      </span>
+      <span className="truncate">{label}</span>
+    </>
+  );
+  if (!linked) return <span title={address} className="flex min-w-0 items-center gap-2 text-foreground/90">{content}</span>;
+  return (
+    <a
+      href={buildMysocialWalletExplorerHref(address)}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={address}
+      className="flex min-w-0 items-center gap-2 text-foreground/90 hover:text-foreground"
+    >
+      {content}
+    </a>
+  );
+}
+
+function FillerRows({ count, columns }: { count: number; columns: number }) {
+  return (
+    <>
+      {Array.from({ length: Math.max(0, MIN_ACTIVITY_ROWS - count) }, (_, i) => (
+        <tr key={`filler-${i}`} aria-hidden className="h-10">
+          <td colSpan={columns} />
+        </tr>
+      ))}
+    </>
+  );
+}
+
+function EmptyActivity({ columns, message }: { columns: number; message: string }) {
+  return (
+    <tr>
+      <td colSpan={columns} className="p-0" role="presentation">
+        <div
+          className="flex flex-col items-center justify-center gap-3 px-4 text-center"
+          style={{ minHeight: `${MIN_ACTIVITY_ROWS * 2.5}rem` }}
+        >
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-trade-shell bg-muted/25 text-muted-foreground dark:bg-muted/15">
+            <Layers className="size-5" strokeWidth={1.65} aria-hidden />
+          </span>
+          <p className="text-[13px] font-medium leading-snug tracking-tight text-muted-foreground">{message}</p>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
+function TradeHistoryTable({
+  rows,
+  profiles,
+}: {
+  rows: TradeHistoryRow[];
+  profiles: ReadonlyMap<string, ActivityProfile>;
+}) {
   return (
     <div className={tradeSptTableWellClass} role="region" aria-label="Token transaction history">
       <table className="w-full text-left text-xs font-satoshi">
         <thead>
           <tr className="border-b border-trade-shell text-muted-foreground">
-            <th className="px-3 py-2.5 font-medium">Time</th>
+            <th className="px-3 py-2.5 font-medium">Trader</th>
             <th className="px-3 py-2.5 font-medium">Side</th>
             <th className="px-3 py-2.5 text-right font-medium">Amount (SPT)</th>
-            <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Trader</th>
+            <th className="px-3 py-2.5 text-right font-medium">Time</th>
           </tr>
         </thead>
         <tbody className="tabular-nums tracking-tight text-[13px] leading-normal">
           {rows.length === 0 ? (
-            <tr>
-              <td colSpan={4} className="p-0" role="presentation">
-                <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-trade-shell bg-muted/25 text-muted-foreground dark:bg-muted/15">
-                    <Layers className="size-5" strokeWidth={1.65} aria-hidden />
-                  </span>
-                  <p className="text-[13px] font-medium leading-snug tracking-tight text-muted-foreground">
-                    No transactions yet.
-                  </p>
-                </div>
-              </td>
-            </tr>
+            <EmptyActivity columns={4} message="No transactions yet." />
           ) : (
-            rows.map((r) => (
-              <tr
-                key={r.id}
-                className="border-b border-trade-shell last:border-b-0 hover:bg-muted/25"
-              >
-                <td className="max-w-[8rem] truncate px-3 py-2 text-muted-foreground">
-                  {formatUtcTimeShortFromIso(r.time)}
-                </td>
-              <td className="px-3 py-2">
-                <span
-                  className={cn(
-                    'font-semibold uppercase tracking-wide',
-                    r.side === 'buy'
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-rose-500 dark:text-rose-400'
-                  )}
-                >
-                  {r.side}
-                </span>
-              </td>
-              <td className="px-3 py-2 text-right">{r.amount}</td>
-              <td className="hidden px-3 py-2 text-right sm:table-cell">{r.traderAddress ? <a href={buildMysocialWalletExplorerHref(r.traderAddress)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{`${r.traderAddress.slice(0, 8)}…${r.traderAddress.slice(-8)}`}</a> : '—'}</td>
-              </tr>
-            ))
+            <>
+              {rows.map((r) => {
+                const profile = r.traderAddress ? profiles.get(r.traderAddress.toLowerCase()) : undefined;
+                return (
+                  <tr key={r.id} className="h-10 border-b border-trade-shell hover:bg-muted/25">
+                    <td className="max-w-[12rem] px-3 py-2">
+                      <WalletCell address={r.traderAddress} name={profile?.name} photo={profile?.photo} />
+                    </td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={cn(
+                          'font-semibold uppercase tracking-wide',
+                          r.side === 'buy'
+                            ? 'text-emerald-600 dark:text-emerald-400'
+                            : 'text-rose-500 dark:text-rose-400'
+                        )}
+                      >
+                        {r.side}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2 text-right">{r.amount}</td>
+                    <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+                      {formatUtcTimeShortFromIso(r.time)}
+                    </td>
+                  </tr>
+                );
+              })}
+              <FillerRows count={rows.length} columns={4} />
+            </>
           )}
         </tbody>
       </table>
@@ -871,63 +828,92 @@ function reservationStatusLabel(status: ReservationHistoryRow['status']) {
   }
 }
 
-function ReservationsHistoryTable({ rows }: { rows: ReservationHistoryRow[] }) {
+function ReservationsHistoryTable({
+  rows,
+  poolId,
+  poolTotalMyso = 0,
+}: {
+  rows: readonly ReservationHistoryRow[];
+  poolId: string | null;
+  /** The pool's reserved MySo, for each holder's share. Left out for people who have withdrawn. */
+  poolTotalMyso?: number;
+}) {
+  const { currentNetwork } = useNetwork();
+  const digests = useReservationTransactions(currentNetwork, poolId, rows);
   return (
     <div className={tradeSptTableWellClass} role="region" aria-label="Reservation holder history">
       <table className="w-full text-left text-xs font-satoshi">
         <thead>
           <tr className="border-b border-trade-shell text-muted-foreground">
-            <th className="px-3 py-2.5 font-medium">Time</th>
             <th className="px-3 py-2.5 font-medium">Holder</th>
-            <th className="hidden px-3 py-2.5 font-medium md:table-cell">Reservation</th>
             <th className="hidden px-3 py-2.5 text-right font-medium sm:table-cell">Allocated</th>
             <th className="px-3 py-2.5 text-right font-medium">Received</th>
             <th className="px-3 py-2.5 text-right font-medium">Status</th>
+            <th className="px-3 py-2.5 text-right font-medium">Time</th>
+            <th className="w-9 py-2.5"><span className="sr-only">Transaction</span></th>
           </tr>
         </thead>
         <tbody className="tabular-nums tracking-tight text-[13px] leading-normal">
           {rows.length === 0 ? (
-            <tr>
-              <td colSpan={6} className="p-0" role="presentation">
-                <div className="flex flex-col items-center justify-center gap-3 px-4 py-10 text-center">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-trade-shell bg-muted/25 text-muted-foreground dark:bg-muted/15">
-                    <Layers className="size-5" strokeWidth={1.65} aria-hidden />
-                  </span>
-                  <p className="text-[13px] font-medium leading-snug tracking-tight text-muted-foreground">
-                    No reservations yet.
-                  </p>
-                </div>
-              </td>
-            </tr>
+            <EmptyActivity columns={6} message="No reservations yet." />
           ) : (
-            rows.map((r) => (
-              <tr
-                key={r.id}
-                className="border-b border-trade-shell last:border-b-0 hover:bg-muted/25"
-              >
-                <td className="max-w-[8rem] truncate px-3 py-2 text-muted-foreground">
-                  {formatUtcTimeShortFromIso(r.time)}
-                </td>
-              <td className="max-w-[7rem] truncate px-3 py-2 text-foreground/90" title={r.holder}>
-                {truncateAddress(r.holder)}
-              </td>
-              <td className="hidden px-3 py-2 md:table-cell">{r.reservationId}</td>
-              <td className="hidden px-3 py-2 text-right sm:table-cell">{r.allocated}</td>
-              <td className="px-3 py-2 text-right">{r.received}</td>
-              <td className="px-3 py-2 text-right">
-                <span
-                  className={cn(
-                    'text-[11px] font-semibold tracking-tight tabular-nums',
-                    r.status === 'filled' && 'text-emerald-600 dark:text-emerald-400',
-                    r.status === 'partial' && 'text-amber-600 dark:text-amber-400',
-                    r.status === 'pending' && 'text-muted-foreground'
-                  )}
+            <>
+              {rows.map((r) => {
+                const digest = digests.get(r.id);
+                // Falls back to the holder's wallet page while, or if, the transaction can't be found.
+                const href = digest
+                  ? buildMysocialTransactionExplorerHref(digest)
+                  : buildMysocialWalletExplorerHref(r.address ?? r.holder);
+                return (
+                <tr
+                  key={r.id}
+                  className="group h-10 cursor-pointer border-b border-trade-shell hover:bg-muted/25"
+                  onClick={(event) => {
+                    // The chevron is a real link, for keyboards and opening in a new tab.
+                    if ((event.target as Element).closest('a')) return;
+                    window.open(href, '_blank', 'noopener,noreferrer');
+                  }}
                 >
-                  {reservationStatusLabel(r.status)}
-                </span>
-              </td>
-              </tr>
-            ))
+                  <td className="max-w-[12rem] px-3 py-2">
+                    <WalletCell address={r.address ?? r.holder} name={r.holder} photo={r.photo} linked={false} />
+                  </td>
+                  <td className="hidden px-3 py-2 text-right sm:table-cell">
+                    {poolTotalMyso > 0 && r.amountMyso != null
+                      ? `${((r.amountMyso / poolTotalMyso) * 100).toLocaleString('en-US', { maximumFractionDigits: 2 })}%`
+                      : '—'}
+                  </td>
+                  <td className="px-3 py-2 text-right">{r.received}</td>
+                  <td className="px-3 py-2 text-right">
+                    <span
+                      className={cn(
+                        'text-[11px] font-semibold tracking-tight tabular-nums',
+                        r.status === 'filled' && 'text-emerald-600 dark:text-emerald-400',
+                        r.status === 'partial' && 'text-amber-600 dark:text-amber-400',
+                        r.status === 'pending' && 'text-muted-foreground'
+                      )}
+                    >
+                      {reservationStatusLabel(r.status)}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-2 text-right text-muted-foreground">
+                    {formatUtcTimeShortFromIso(r.time)}
+                  </td>
+                  <td className="py-2 pr-3">
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={digest ? 'View transaction in the explorer' : 'View wallet in the explorer'}
+                      className="flex items-center justify-end text-muted-foreground transition-colors group-hover:text-foreground"
+                    >
+                      <ChevronRight className="h-4 w-4" strokeWidth={2} aria-hidden />
+                    </a>
+                  </td>
+                </tr>
+                );
+              })}
+              <FillerRows count={rows.length} columns={6} />
+            </>
           )}
         </tbody>
       </table>
@@ -1263,16 +1249,44 @@ function PriceChartBlock({
   timeframe,
   onTimeframeChange,
   chartSeries,
+  trades,
 }: {
   timeframe: Timeframe;
   onTimeframeChange: (t: Timeframe) => void;
   chartSeries: readonly SocialProofChartPoint[];
+  /** Swaps by the viewer and people they follow, drawn as avatars on the line. */
+  trades: readonly ChartTrade[];
 }) {
   const data = useMemo(() => {
     const hours: Record<Timeframe, number> = { '1H': 1, '1D': 24, '1W': 168, '1M': 720, '1Y': 8760, ALL: Infinity };
     const cutoff = Date.now() - hours[timeframe] * 3_600_000;
     return chartRowsWithLabels(chartSeries.filter((point) => point.t >= cutoff));
   }, [chartSeries, timeframe]);
+
+  // Only switching timeframes animates; a price refresh just redraws the line.
+  const reduceMotion = useReducedMotion();
+  const [morphing, setMorphing] = useState(false);
+  useEffect(() => {
+    if (!morphing) return;
+    const id = window.setTimeout(() => setMorphing(false), 700);
+    return () => window.clearTimeout(id);
+  }, [morphing, timeframe]);
+
+  // This axis is one slot per price point, so each swap sits on the point nearest its time.
+  const placedTrades = useMemo(
+    () =>
+      trades
+        .filter((trade) => data.length > 0 && trade.timeMs >= data[0].t)
+        .map((trade) => {
+          let nearest = 0;
+          data.forEach((row, i) => {
+            if (Math.abs(row.t - trade.timeMs) < Math.abs(data[nearest].t - trade.timeMs)) nearest = i;
+          });
+          const { t, price } = data[nearest];
+          return { ...trade, x: t, y: price, at: data.length > 1 ? nearest / (data.length - 1) : 0.5 };
+        }),
+    [data, trades]
+  );
 
   const tfItems: SlidingSegmentItem[] = useMemo(
     () =>
@@ -1345,18 +1359,26 @@ function PriceChartBlock({
             strokeWidth={2}
             fill="url(#sptFillPrimary)"
             dot={false}
-            isAnimationActive={false}
+            isAnimationActive={morphing}
+            animationDuration={500}
+            animationEasing="ease-in-out"
           />
+          {/* The avatars wait for the line to settle, since they'd otherwise float beside it. */}
+          {morphing ? null : chartAvatarDots(placedTrades)}
         </AreaChart>
       </ChartContainer>
       )}
 
       <SlidingSegmentTabs
         value={timeframe}
-        onValueChange={(v) => onTimeframeChange(v as Timeframe)}
+        onValueChange={(v) => {
+          setMorphing(!reduceMotion);
+          onTimeframeChange(v as Timeframe);
+        }}
         className="min-w-0 sm:max-w-[420px]"
         listClassName={cn(tradeSptSwapSegmentShellClass, 'grid h-10 w-full grid-cols-6 sm:w-auto')}
         aria-label="Chart timeframe"
+        draggable
         items={tfItems}
       />
     </div>
@@ -1369,6 +1391,13 @@ export type TradeSocialProofTokenWorkspaceProps = {
   creatorDisplayName?: string | null;
   profilePhotoUrl?: string | null;
   coverPhotoUrl?: string | null;
+  /** Post SPTs: the post's media, shown as the token thumbnail. */
+  postMediaUrl?: string | null;
+  /** DripDrop posts are vertical, so their thumbnail is a portrait card; others are square. */
+  isDripDropPost?: boolean;
+  /** Ring around the creator's avatar in the side card (their profile token). */
+  creatorRingPercent?: number | null;
+  createdAtMs?: number | null;
   websiteUrl?: string | null;
   /** Reservation fill 0–100 for header avatar ring; null hides ring. */
   reservationFillPercent?: number | null;
@@ -1420,6 +1449,10 @@ export function TradeSocialProofTokenWorkspace({
   creatorDisplayName: creatorDisplayNameProp,
   profilePhotoUrl,
   coverPhotoUrl,
+  postMediaUrl,
+  isDripDropPost = false,
+  creatorRingPercent = null,
+  createdAtMs,
   websiteUrl,
   reservationFillPercent,
   profileRibbon: profileRibbonProp,
@@ -1460,7 +1493,7 @@ export function TradeSocialProofTokenWorkspace({
   onDataChanged,
 }: TradeSocialProofTokenWorkspaceProps = {}) {
   const [timeframe, setTimeframe] = useState<Timeframe>('1D');
-  const [bottomTab, setBottomTab] = useState('transactions');
+  const [selectedBottomTab, setBottomTab] = useState('transactions');
   const [transactionBusy, setTransactionBusy] = useState(false);
   const transactionLock = useRef(false);
   const mounted = useRef(true);
@@ -1478,19 +1511,24 @@ export function TradeSocialProofTokenWorkspace({
 
   const profileRibbon = profileRibbonProp ?? null;
   const token = tokenProp;
-  const trades = tradesProp ?? [];
-  const reservations = reservationsProp ?? [];
+  const trades = useMemo(() => tradesProp ?? [], [tradesProp]);
+  const reservations = useMemo(() => reservationsProp ?? [], [reservationsProp]);
   const formerReservations = formerReservationsProp ?? [];
-  const holders = holdersProp ?? [];
+  const holders = useMemo(() => holdersProp ?? [], [holdersProp]);
   const chartSeries = chartSeriesProp ?? [];
 
   const creatorDisplayName = creatorDisplayNameProp ?? null;
   const displayName = token?.name?.trim() || 'Social proof tokens';
   const displaySymbol = token?.symbol?.trim() || '—';
 
+  const hasLiveTradingPool = hasLiveTradingPoolProp === true;
+  // Nothing can trade before launch, so Transactions is off and Reservations opens instead.
+  const transactionsDisabled = !hasLiveTradingPool && trades.length === 0;
+  const bottomTab =
+    transactionsDisabled && selectedBottomTab === 'transactions' ? 'reservations' : selectedBottomTab;
   const bottomTabs = useMemo((): UnderlineTabItem[] => {
     const tabs: UnderlineTabItem[] = [
-      { id: 'transactions', label: 'Transactions' },
+      { id: 'transactions', label: 'Transactions', disabled: transactionsDisabled },
       { id: 'reservations', label: 'Reservations' },
     ];
     if (formerReservations.length > 0) {
@@ -1500,7 +1538,7 @@ export function TradeSocialProofTokenWorkspace({
       tabs.push({ id: 'holders', label: 'Holders' });
     }
     return tabs;
-  }, [formerReservations.length, holders.length]);
+  }, [formerReservations.length, holders.length, transactionsDisabled]);
 
   useEffect(() => {
     if (bottomTabs.some((t) => t.id === bottomTab)) return;
@@ -1511,7 +1549,6 @@ export function TradeSocialProofTokenWorkspace({
   const reservationPoolAddress =
     reservationPoolAddressProp?.trim() || profileRibbon?.reservationPoolAddress?.trim() || null;
   const reservationStatus = reservationStatusProp?.trim() || null;
-  const hasLiveTradingPool = hasLiveTradingPoolProp === true;
   const maxIndividualReservationMyso = maxIndividualReservationMysoProp ?? null;
   const usdPerMysoReservationQuote = usdPerMysoReservationQuoteProp ?? null;
   const walletMysoAvailable = walletMysoAvailableProp ?? null;
@@ -1632,6 +1669,25 @@ export function TradeSocialProofTokenWorkspace({
     } finally {
       transactionLock.current = false;
       if (mounted.current) setTransactionBusy(false);
+    }
+  };
+
+  /** Dry-run the reserve/withdraw transaction to price its network gas (null when it can't be priced). */
+  const estimateReservationGas = async (mode: 'reserve' | 'withdraw', amount: bigint) => {
+    const sender = displayAddress?.trim();
+    const poolId = reservationPoolId || reservationPoolAddress;
+    if (!sender || !poolId || amount <= BigInt(0)) return null;
+    try {
+      const postContext = tokenType === SPT_TOKEN_TYPE_POST && subjectObjectId
+        ? await resolvePostTransactionContext({ network: currentNetwork, postId: subjectObjectId, reservationAmount: amount })
+        : undefined;
+      const base = { network: currentNetwork, sender, tokenType, reservationPoolId: poolId, postContext };
+      return mode === 'reserve'
+        ? await estimateReserveSptGas({ ...base, principalAmount: amount })
+        : await estimateWithdrawSptGas({ ...base, amount });
+    } catch (error) {
+      console.warn('Could not estimate network gas.', error);
+      return null;
     }
   };
 
@@ -1790,6 +1846,117 @@ export function TradeSocialProofTokenWorkspace({
   const asideWidthClass =
     'w-full shrink-0 lg:w-[min(100%,380px)] xl:w-[400px]';
 
+  const isPostToken = tokenType === SPT_TOKEN_TYPE_POST;
+  const { markets } = useOrderbookMarketTicker(currentNetwork);
+  const mysoUsd = useMemo(() => {
+    const market = markets.find((m) => m.trading_pairs.toUpperCase() === 'MYSO_MYUSD');
+    const price = market ? marketDisplayPrice(market) : null;
+    return price != null && price > 0 ? price : usdPerMysoReservationQuote;
+  }, [markets, usdPerMysoReservationQuote]);
+
+  const [engagement, setEngagement] = useState<PostEngagement | null>(null);
+  useEffect(() => {
+    if (!isPostToken || !subjectObjectId) return;
+    let cancelled = false;
+    void fetchPostEngagement(currentNetwork, subjectObjectId).then((next) => {
+      if (!cancelled) setEngagement(next);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentNetwork, isPostToken, subjectObjectId]);
+
+  const reservedMyso = Number(totalReservedBaseUnits) / 1e9;
+  const thresholdMyso = Number(requiredThresholdBaseUnits) / 1e9;
+  const reservedPercent =
+    thresholdMyso > 0 ? (reservedMyso / thresholdMyso) * 100 : reservationFillPercent ?? 0;
+  const thumbPercent = hasLiveTradingPool ? 100 : isReservationPhase ? reservedPercent : reservationFillPercent ?? null;
+
+  const holderPoints = useMemo(
+    () =>
+      reservations
+        .map((row) => ({ timeMs: Date.parse(row.time), amount: row.amountMyso ?? 0 }))
+        .filter((p) => Number.isFinite(p.timeMs)),
+    [reservations]
+  );
+  // Holder rows merge a person's reservations into one, so they only stand in until history loads.
+  const reservationHistory = useSptReservationHistory(
+    currentNetwork,
+    isReservationPhase ? reservationPoolId || reservationPoolAddress : null,
+    reservedMyso
+  );
+  const reservationPoints = reservationHistory?.length ? reservationHistory : holderPoints;
+
+  const chartActivity = useMemo(
+    () =>
+      (isReservationPhase
+        ? reservations
+            .filter((row) => (row.amountMyso ?? 0) > 0)
+            .map((row) => ({ address: row.address ?? row.holder, time: row.time, action: 'reserved' as const }))
+        : trades.map((row) => ({
+            address: row.traderAddress ?? '',
+            time: row.time,
+            action: row.side === 'buy' ? ('bought' as const) : ('sold' as const),
+          }))
+      )
+        .map(({ address, time, action }) => ({ address: address.toLowerCase(), timeMs: Date.parse(time), action }))
+        .filter((row) => row.address && Number.isFinite(row.timeMs)),
+    [isReservationPhase, reservations, trades]
+  );
+  const chartAddresses = useMemo(() => chartActivity.map((row) => row.address), [chartActivity]);
+  const chartTraders = useSptChartTraders(currentNetwork, displayAddress, chartAddresses);
+  const chartTrades = useMemo(
+    (): ChartTrade[] =>
+      chartActivity.flatMap(({ address, timeMs, action }) => {
+        const trader = chartTraders.get(address);
+        return trader ? [{ trader, timeMs, action }] : [];
+      }),
+    [chartActivity, chartTraders]
+  );
+
+  const topHolders = useMemo((): TopHolder[] => {
+    if (isReservationPhase) {
+      const byAddress = new Map<string, TopHolder>();
+      for (const row of reservations) {
+        const address = row.address ?? row.holder;
+        const prev = byAddress.get(address);
+        byAddress.set(address, {
+          address,
+          name: row.holder.startsWith('0x') ? truncateAddress(row.holder) : row.holder,
+          username: row.username ?? prev?.username ?? null,
+          photo: row.photo ?? prev?.photo ?? null,
+          amount: (prev?.amount ?? 0) + (row.amountMyso ?? 0),
+        });
+      }
+      return [...byAddress.values()].filter((h) => h.amount > 0);
+    }
+    return holders
+      .map((h) => ({
+        address: h.address,
+        name: h.label,
+        username: null,
+        photo: null,
+        amount: Number.parseFloat(h.amount.replace(/,/g, '')) || 0,
+      }))
+      .filter((h) => h.amount > 0);
+  }, [holders, isReservationPhase, reservations]);
+
+  const activityProfiles = useMemo(() => {
+    const map = new Map<string, ActivityProfile>();
+    for (const row of reservations) {
+      const address = (row.address ?? row.holder).toLowerCase();
+      if (!map.has(address) || row.photo) map.set(address, { name: row.holder, photo: row.photo ?? null });
+    }
+    return map;
+  }, [reservations]);
+
+  const createdLabel =
+    createdAtMs != null && Number.isFinite(createdAtMs)
+      ? new Date(createdAtMs).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : null;
+  const tokenAddress = livePoolId || reservationPoolId || reservationPoolAddress;
+  const remainingMyso = Math.max(0, thresholdMyso - reservedMyso);
+
   return (
     <div
       className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overscroll-y-contain bg-background font-satoshi text-foreground"
@@ -1797,37 +1964,128 @@ export function TradeSocialProofTokenWorkspace({
     >
       <div
         className={cn(
-          'mx-auto w-full max-w-6xl px-4 pb-8 pt-3 sm:px-6 sm:pt-4 md:pt-5 xl:max-w-7xl',
+          'mx-auto w-full max-w-6xl px-4 pb-8 pt-5 sm:px-6 xl:max-w-7xl',
           'flex flex-col gap-4 md:gap-5',
           'lg:flex-row lg:items-start lg:gap-x-5 lg:gap-y-0'
         )}
       >
         <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col gap-3">
-          <SptWorkspacePriceBand
-            formattedUsdPrice={formattedUsdPrice}
-            isReservationPhase={isReservationPhase}
-            show24hChange={show24hChange}
-            quotePctChipValue={quotePctChipValue}
-            quoteSubline={quoteSubline}
-          />
+          <div className="flex flex-col items-start gap-3">
+            {/* The page's top padding matches the space below the link, so it sits midway to the avatar. */}
+            <div className="mb-2 text-xs text-muted-foreground">
+              <Link href="/trade/spt" className="transition-colors hover:text-foreground">
+                ← All Social Proof Tokens
+              </Link>
+            </div>
+            <SptTokenThumb
+              post={isPostToken}
+              src={isPostToken ? postMediaUrl ?? null : profilePhotoUrl ?? null}
+              percent={thumbPercent}
+              size={isPostToken ? (isDripDropPost ? 72 : 88) : 84}
+              height={isDripDropPost ? 112 : undefined}
+              alt={isPostToken ? 'Post' : creatorDisplayName ?? displayName}
+            />
+            {isReservationPhase ? (
+              <SptReservationHeadline percent={reservedPercent} reserved={reservedMyso} threshold={thresholdMyso} />
+            ) : (
+              <SptWorkspacePriceBand
+                formattedUsdPrice={formattedUsdPrice}
+                isReservationPhase={isReservationPhase}
+                show24hChange={show24hChange}
+                quotePctChipValue={quotePctChipValue}
+                quoteSubline={quoteSubline}
+              />
+            )}
+          </div>
 
-          {isSptActive === true ? (
+          {isReservationPhase ? (
+            <section className={tradeSptRoundedPanelShellClass} aria-label="Reservation progress">
+              <SptReservationChart
+                points={reservationPoints}
+                total={reservedMyso}
+                threshold={thresholdMyso}
+                startMs={createdAtMs ?? null}
+                trades={chartTrades}
+              />
+            </section>
+          ) : isSptActive === true ? (
             <section className={cn(tradeSptRoundedPanelClass, 'p-3 sm:p-4')}>
               <PriceChartBlock
                 timeframe={timeframe}
                 onTimeframeChange={setTimeframe}
                 chartSeries={chartSeries}
+                trades={chartTrades}
               />
             </section>
           ) : null}
 
-          <div className={cn('space-y-3', isSptActive === true ? 'mt-0 md:mt-0.5' : 'mt-0')}>
+          <div className="mt-3 space-y-6">
             <section className={cn(tradeSptRoundedPanelClass, 'space-y-3')}>
               <AboutBlock
                 token={token}
                 websiteUrl={websiteUrl}
-                profileRibbon={profileRibbon}
-              />
+              >
+                {engagement ? (
+                  <p className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
+                    {([
+                      [engagement.likes, engagement.likes === 1 ? 'Like' : 'Likes'],
+                      [engagement.reposts, engagement.reposts === 1 ? 'Repost' : 'Reposts'],
+                      [engagement.comments, engagement.comments === 1 ? 'Comment' : 'Comments'],
+                    ] as const).map(([count, label]) => (
+                      <span key={label}>
+                        <span className="font-medium tabular-nums text-foreground">{count.toLocaleString()}</span> {label}
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
+                <div className="divide-y-0 pt-1">
+                  {isReservationPhase ? (
+                    <>
+                      <DottedRow label="Total reserved">{formatMyso(reservedMyso)} <Unit>MySo</Unit></DottedRow>
+                      <DottedRow label="Threshold">{formatMyso(thresholdMyso)} <Unit>MySo</Unit></DottedRow>
+                      {mysoUsd != null ? (
+                        <DottedRow label="Total value locked">{formatUsd(reservedMyso * mysoUsd)}</DottedRow>
+                      ) : null}
+                      <DottedRow label="Remaining to launch">
+                        {mysoUsd != null ? formatUsd(remainingMyso * mysoUsd) : <>{formatMyso(remainingMyso)} <Unit>MySo</Unit></>}
+                      </DottedRow>
+                    </>
+                  ) : (
+                    <>
+                      <DottedRow label="Price">{formattedUsdPrice}</DottedRow>
+                      <DottedRow label="Circulating supply">
+                        {formatMyso(Number(currentSupplyBaseUnits) / 1e9)} <Unit>SPT</Unit>
+                      </DottedRow>
+                    </>
+                  )}
+                  {engagement ? (
+                    <DottedRow label="Tips">
+                      {formatMyso(engagement.tipsMyso)} <Unit>MySo</Unit>
+                      {mysoUsd != null && engagement.tipsMyso > 0 ? (
+                        <span className="text-muted-foreground">({formatUsd(engagement.tipsMyso * mysoUsd)})</span>
+                      ) : null}
+                    </DottedRow>
+                  ) : null}
+                  <DottedRow label="Pool status">
+                    {hasLiveTradingPool ? (
+                      <span className="text-primary">Live</span>
+                    ) : canLaunch || (thresholdMyso > 0 && reservedMyso >= thresholdMyso) ? (
+                      <span className="text-primary">Ready to launch</span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        <Lock className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2} aria-hidden />
+                        Reserving
+                      </span>
+                    )}
+                  </DottedRow>
+                  {createdLabel ? <DottedRow label="Created">{createdLabel}</DottedRow> : null}
+                  {tokenAddress ? (
+                    <DottedRow label="Address">
+                      <CopyAddress address={tokenAddress} />
+                    </DottedRow>
+                  ) : null}
+                </div>
+              </AboutBlock>
             </section>
             <section
               className={tradeSptRoundedPanelShellClass}
@@ -1845,11 +2103,15 @@ export function TradeSocialProofTokenWorkspace({
                 />
               </div>
               {bottomTab === 'transactions' ? (
-                <TradeHistoryTable rows={[...trades]} />
+                <TradeHistoryTable rows={[...trades]} profiles={activityProfiles} />
               ) : bottomTab === 'reservations' ? (
-                <ReservationsHistoryTable rows={[...reservations]} />
+                <ReservationsHistoryTable
+                  rows={reservations}
+                  poolId={reservationPoolId || reservationPoolAddress}
+                  poolTotalMyso={reservedMyso}
+                />
               ) : bottomTab === 'former' ? (
-                <ReservationsHistoryTable rows={[...formerReservations]} />
+                <ReservationsHistoryTable rows={formerReservations} poolId={reservationPoolId || reservationPoolAddress} />
               ) : (
                 <HoldersTable rows={holders} />
               )}
@@ -1871,7 +2133,7 @@ export function TradeSocialProofTokenWorkspace({
             coverPhotoUrl={coverPhotoUrl ?? null}
             profilePhotoUrl={profilePhotoUrl ?? null}
             profileRibbon={profileRibbon}
-            reservationFillPercent={reservationFillPercent}
+            reservationFillPercent={creatorRingPercent}
             className="rounded-b-none"
           />
           {isOwner && !hasLiveTradingPool && ((!reservationPoolId && !reservationPoolAddress) || canLaunch) ? (
@@ -1897,7 +2159,6 @@ export function TradeSocialProofTokenWorkspace({
             </div>
           ) : null}
           {walletError ? <div role="status" className="border-x border-trade-shell px-4 py-3 text-xs text-destructive">{walletError} <button type="button" className="underline" onClick={() => void refreshWalletState()}>Retry</button></div> : null}
-          {sidePanelMode === 'simple' ? <p className="border-x border-trade-shell px-4 py-3 text-xs tabular-nums text-muted-foreground">{baseUnitsToDisplay(totalReservedBaseUnits, 9)} / {baseUnitsToDisplay(requiredThresholdBaseUnits, 9)} MySo reserved toward launch</p> : null}
           {sidePanelMode === 'none' ? (
             <div className={cn(tradeSptEmptyAsideClass, 'rounded-t-none border-t-0')}>
               <p className="text-sm font-medium text-foreground">No reservation or trading</p>
@@ -1916,6 +2177,9 @@ export function TradeSocialProofTokenWorkspace({
               isBusy={transactionBusy}
               onReserve={handleReserve}
               onWithdraw={handleWithdraw}
+              estimateGas={estimateReservationGas}
+              mysoUsd={mysoUsd}
+              receiveLabel={isPostToken ? 'post' : profileRibbon?.username ? `@${profileRibbon.username.replace(/^@/, '')}` : null}
               className="rounded-t-none border-t-0"
             />
           ) : (
@@ -1938,6 +2202,7 @@ export function TradeSocialProofTokenWorkspace({
               className="rounded-t-none border-t-0"
             />
           )}
+          {topHolders.length > 0 ? <SptTopHolders holders={topHolders} className="mt-6" /> : null}
         </aside>
       </div>
     </div>

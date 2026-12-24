@@ -104,10 +104,6 @@ export function TradeSocialProofTokenContainer({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex shrink-0 items-center justify-between px-4 py-2 text-xs sm:px-6">
-        <Link href="/trade/spt" className="text-muted-foreground hover:text-foreground">← All Social Proof Tokens</Link>
-        <button type="button" onClick={revalidate} disabled={loading} className="text-muted-foreground hover:text-foreground disabled:opacity-50">{loading ? 'Refreshing…' : 'Refresh'}</button>
-      </div>
       {error ? (
         <div
           className="shrink-0 border-b border-amber-500/35 bg-amber-500/10 px-4 py-2 text-center text-sm text-amber-950 dark:text-amber-100"
@@ -123,6 +119,10 @@ export function TradeSocialProofTokenContainer({
         creatorDisplayName={mapped.creatorDisplayName}
         profilePhotoUrl={mapped.profilePhotoUrl}
         coverPhotoUrl={mapped.coverPhotoUrl}
+        postMediaUrl={mapped.postMediaUrl}
+        isDripDropPost={mapped.isDripDropPost}
+        creatorRingPercent={mapped.creatorRingPercent}
+        createdAtMs={mapped.createdAtMs}
         websiteUrl={mapped.websiteUrl}
         reservationFillPercent={mapped.reservationFillPercent}
         profileRibbon={mapped.profileRibbon}

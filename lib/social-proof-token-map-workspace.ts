@@ -99,6 +99,20 @@ function reservedAtToIso(v: SptScalar): string | null {
 
 const INVALID_CHART_TIME = 'invalid';
 
+function reserverFields(
+  reserver: string,
+  amount: SptScalar,
+  profile: { profilePhoto: string | null; username: string | null } | null | undefined
+) {
+  const units = scalarToBigInt(amount);
+  return {
+    address: reserver,
+    amountMyso: units == null ? 0 : Number(units) / 1e9,
+    photo: profile?.profilePhoto?.trim() || null,
+    username: profile?.username?.trim() || null,
+  };
+}
+
 function txTimestampToIso(v: SptScalar): string {
   const ms = scalarToEpochMs(v);
   if (ms != null && ms >= 946684800000 && ms <= Date.now() + 864_000_000) {
@@ -184,6 +198,16 @@ function buildTokenMeta(
     address,
     about: profile?.bio?.trim() || null,
   };
+}
+
+/** The creator's profile-token ring: full once live, else its reservation progress; null with no token. */
+export function creatorRingPercent(
+  spt: { isActive?: boolean | null; reservationPercentage?: string | number | null } | null | undefined
+): number | null {
+  if (!spt) return null;
+  if (spt.isActive) return 100;
+  const n = Number.parseFloat(String(spt.reservationPercentage ?? ''));
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
 }
 
 /** 0–100 for header progress ring; null when the page has no SPT / reservation context. */
@@ -332,6 +356,7 @@ function reservationRowFromPool(
     allocated: formatSptScalarAmount(row.totalReserved),
     received: formatSptScalarAmount(row.amount),
     status,
+    ...reserverFields(row.reserver, row.amount, row.reserverProfile),
   };
 }
 
@@ -353,6 +378,7 @@ function reservationRowFromProfileSpt(
     allocated: formatSptScalarAmount(row.totalReserved),
     received: formatSptScalarAmount(row.amount),
     status,
+    ...reserverFields(row.reserver, row.amount, row.reserverProfile),
   };
 }
 
@@ -369,6 +395,7 @@ function formerFromProfile(
     allocated: formatSptScalarAmount(row.totalReserved),
     received: formatSptScalarAmount(row.amount),
     status: row.thresholdMet === true ? 'filled' : 'partial',
+    ...reserverFields(row.reserver, row.amount, row.reserverProfile),
   };
 }
 
@@ -385,6 +412,7 @@ function formerFromPool(
     allocated: '—',
     received: formatSptScalarAmount(row.amount),
     status: 'filled',
+    ...reserverFields(row.reserver, row.amount, null),
   };
 }
 
@@ -442,6 +470,14 @@ export type MappedSocialProofTokenWorkspace = {
   creatorDisplayName: string | null;
   profilePhotoUrl: string | null;
   coverPhotoUrl: string | null;
+  /** Post SPTs: the post's first image or video, shown as the token's thumbnail. */
+  postMediaUrl: string | null;
+  /** Post SPTs: the post was made on DripDrop. */
+  isDripDropPost: boolean;
+  /** Ring around the creator's avatar in the side profile card. */
+  creatorRingPercent: number | null;
+  /** When the SPT was enabled (post SPTs: when the post was made). */
+  createdAtMs: number | null;
   websiteUrl: string | null;
   /** Reservation fill 0–100 for header ring; null if no SPT. */
   reservationFillPercent: number | null;
@@ -541,6 +577,10 @@ export function mapSocialProofTokenPageToWorkspace(result: SocialProofTokenPageR
     creatorDisplayName: profile?.displayName?.trim() || null,
     profilePhotoUrl: profile?.profilePhoto?.trim() || null,
     coverPhotoUrl: profile?.coverPhoto?.trim() || null,
+    postMediaUrl: null,
+    isDripDropPost: false,
+    creatorRingPercent: creatorRingPercent(spt),
+    createdAtMs: scalarToEpochMs(spt?.createdAt ?? null) ?? null,
     websiteUrl: profile?.website?.trim() || null,
     reservationFillPercent: chainState && !chainState.live && chainState.requiredThreshold > BigInt(0)
       ? Math.min(100, Number(chainState.totalReserved * BigInt(10_000) / chainState.requiredThreshold) / 100)

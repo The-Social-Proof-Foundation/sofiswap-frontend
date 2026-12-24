@@ -8,3 +8,7 @@ export function buildMysocialWalletExplorerHref(address: string): string {
   url.searchParams.set('address', a);
   return url.toString();
 }
+
+export function buildMysocialTransactionExplorerHref(digest: string): string {
+  return new URL(`/explore/transactions/${encodeURIComponent(digest)}`, MYSOCIAL_WEB_ORIGIN).toString();
+}

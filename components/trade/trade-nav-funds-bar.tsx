@@ -30,6 +30,7 @@ import {
 import { useNetwork } from '@/lib/network-provider';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { formatUnits } from '@/lib/trade/format-units';
 import { TradeDepositDialog, type DepositDialogMode } from '@/components/trade/trade-deposit-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -87,14 +88,6 @@ function FundsAction({
 }
 
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
-const unitsByMagnitude = [
-  { min: 1000, fmt: new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }) },
-  { min: 1, fmt: new Intl.NumberFormat('en-US', { maximumFractionDigits: 4 }) },
-  { min: 0, fmt: new Intl.NumberFormat('en-US', { maximumFractionDigits: 8 }) },
-];
-/** Fewer decimals as amounts grow: 10,839.53 MySo, 29.7698 myUSD, 0.00136846 BTC. */
-const formatUnits = (amount: number) =>
-  unitsByMagnitude.find(({ min }) => Math.abs(amount) >= min)!.fmt.format(amount);
 
 type BalanceRow = { symbol: string; funds: CoinFunds | null | undefined };
 
@@ -222,7 +215,7 @@ function SplitRing({
           id={breakdownId}
           role="tooltip"
           className={cn(
-            'absolute top-full z-50 mt-2 grid grid-cols-2 gap-x-6 whitespace-nowrap rounded-lg border border-trade-shell bg-popover px-3.5 py-3 text-popover-foreground shadow-xl animate-in fade-in-0 duration-100',
+            'absolute top-full z-50 mt-2 grid w-max grid-cols-[auto_auto] gap-x-6 whitespace-nowrap rounded-lg border border-trade-shell bg-popover px-3.5 py-3 text-popover-foreground shadow-xl animate-in fade-in-0 duration-100',
             align === 'end' ? 'right-0' : 'left-0'
           )}
         >
@@ -590,8 +583,8 @@ export function TradeNavFundsBar({
             />
             <FundsAction
               icon={ArrowLeftRight}
-              title="Bridge with Base"
-              subtitle="Move USDC between Base and MySocial"
+              title="Bridge cross-chain"
+              subtitle="Move USDC between other chains and MySocial"
               href="https://www.mysocial.network/bridge"
               onClick={closeMenu}
             />

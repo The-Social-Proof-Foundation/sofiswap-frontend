@@ -20,6 +20,7 @@ import { useTradingSetupStatus } from '@/hooks/useTradingSetupStatus';
 import { orderbookTradingNetwork } from '@/lib/orderbook/config';
 import { useNetwork } from '@/lib/network-provider';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
+import { formatUnits } from '@/lib/trade/format-units';
 import { executeDepositIntoBalanceManager } from '@/lib/tx/deposit-balance-manager';
 import { executeWithdrawFromBalanceManager } from '@/lib/tx/withdraw-balance-manager';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -180,7 +181,9 @@ export function TradeDepositDialog({
     const funds = fundsFor(side);
     const label = side === 'base' ? baseSymbol : quoteSymbol;
     const shown =
-      funds == null ? (balances.isLoading ? '…' : '—') : funds.toLocaleString('en-US', { maximumFractionDigits: 9 });
+      funds == null ? (balances.isLoading ? '…' : '—') : /^myusd$/i.test(label)
+            ? funds.toLocaleString('en-US', { maximumFractionDigits: 2 })
+            : formatUnits(funds);
     return `${shown} ${label}${mode === 'withdraw' ? ' in trading' : ''}`;
   };
   const overLimit = available != null && Number.isFinite(amountNum) && amountNum > available;
@@ -209,10 +212,10 @@ export function TradeDepositDialog({
               disabled={isDisabled}
               className="flex w-full items-center gap-3 rounded-xl border border-trade-shell bg-muted/30 px-3 py-2 text-left transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <TokenMark symbol={symbol} className="h-8 w-8 shrink-0" />
+              <TokenMark symbol={symbol} className="h-10 w-10 shrink-0" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm font-medium leading-5">{assetName(symbol)}</span>
-                <span className="block truncate text-xs text-muted-foreground tabular-nums">{fundsLabel(side)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{fundsLabel(side)}</span>
               </span>
               <ChevronRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />
             </button>
@@ -275,7 +278,7 @@ export function TradeDepositDialog({
               <TokenMark symbol={activeCoinKey} className="h-10 w-10 shrink-0" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium leading-5">{assetName(activeCoinKey)}</span>
-                <span className="block truncate text-xs text-muted-foreground tabular-nums">{fundsLabel(coinKey)}</span>
+                <span className="block truncate text-xs text-muted-foreground">{fundsLabel(coinKey)}</span>
               </span>
             </button>
             <button

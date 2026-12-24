@@ -59,6 +59,7 @@ export type UnderlineTabItem = {
   icon?: React.ReactNode;
   /** Badge, count, or extra chrome after the label. */
   suffix?: React.ReactNode;
+  disabled?: boolean;
 };
 
 export type UnderlineTabsProps = {
@@ -192,6 +193,7 @@ const Tabs = React.forwardRef<HTMLDivElement, UnderlineTabsProps>(
           role="tab"
           id={`underline-tab-${tab.id}`}
           aria-selected={selected}
+          disabled={tab.disabled}
           tabIndex={selected ? 0 : -1}
           ref={(el) => {
             tabRefs.current[index] = el;
@@ -201,9 +203,10 @@ const Tabs = React.forwardRef<HTMLDivElement, UnderlineTabsProps>(
             selected
               ? 'text-[#0e0e10] dark:text-white'
               : 'text-[#0e0f1199] dark:text-[#ffffff99]',
+            tab.disabled && 'cursor-not-allowed opacity-40',
             triggerClassName
           )}
-          onMouseEnter={() => setHoveredIndex(index)}
+          onMouseEnter={() => setHoveredIndex(tab.disabled ? null : index)}
           onMouseLeave={() => setHoveredIndex(null)}
           onClick={() => {
             if (!isControlled) setInternalIndex(index);

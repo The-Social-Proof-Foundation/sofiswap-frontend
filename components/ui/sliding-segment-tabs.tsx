@@ -34,6 +34,8 @@ export type SlidingSegmentTabsProps = {
   items: ReadonlyArray<SlidingSegmentItem>;
   className?: string;
   listClassName?: string;
+  /** Let the thumb be dragged along the row; the nearest segment is picked on release. */
+  draggable?: boolean;
   'aria-label'?: string;
 };
 
@@ -43,6 +45,7 @@ export function SlidingSegmentTabs({
   items,
   className,
   listClassName,
+  draggable = false,
   'aria-label': ariaLabel,
 }: SlidingSegmentTabsProps) {
   const listRef = React.useRef<HTMLDivElement>(null);
@@ -94,6 +97,57 @@ export function SlidingSegmentTabs({
     return () => cancelAnimationFrame(id);
   }, [thumb.width, thumb.left, thumb.top, thumbMotion]);
 
+  const press = React.useRef<{ id: number; startX: number; left: number } | null>(null);
+  const [dragLeft, setDragLeft] = React.useState<number | null>(null);
+
+  const triggerLeft = (el: HTMLElement) => {
+    const list = listRef.current;
+    if (!list) return 0;
+    return el.getBoundingClientRect().left - list.getBoundingClientRect().left - list.clientLeft;
+  };
+
+  const dragHandlers: React.HTMLAttributes<HTMLDivElement> = draggable
+    ? {
+        onPointerDown: (e) => {
+          if (e.button !== 0 || !e.isPrimary) return;
+          // Pressing another segment selects it, so the drag carries on from there.
+          const pressed = triggerRefs.current.find((el) => el?.contains(e.target as Node));
+          press.current = { id: e.pointerId, startX: e.clientX, left: pressed ? triggerLeft(pressed) : thumb.left };
+        },
+        onPointerMove: (e) => {
+          const from = press.current;
+          const lefts = triggerRefs.current.flatMap((el) => (el ? [triggerLeft(el)] : []));
+          if (!from || from.id !== e.pointerId || lefts.length === 0) return;
+          // Released outside the row before the drag began.
+          if (e.buttons === 0) {
+            press.current = null;
+            return;
+          }
+          const dx = e.clientX - from.startX;
+          if (dragLeft === null) {
+            if (Math.abs(dx) < 4) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }
+          setDragLeft(Math.min(Math.max(from.left + dx, Math.min(...lefts)), Math.max(...lefts)));
+        },
+        onPointerUp: () => {
+          press.current = null;
+          if (dragLeft === null) return;
+          const distance = (i: number) => {
+            const el = triggerRefs.current[i];
+            return el ? Math.abs(triggerLeft(el) - dragLeft) : Infinity;
+          };
+          const nearest = items.reduce((best, _, i) => (distance(i) < distance(best) ? i : best), 0);
+          setDragLeft(null);
+          if (items[nearest].value !== value) onValueChange(items[nearest].value);
+        },
+        onPointerCancel: () => {
+          press.current = null;
+          setDragLeft(null);
+        },
+      }
+    : {};
+
   const spring = {
     type: 'spring' as const,
     stiffness: 520,
@@ -106,20 +160,21 @@ export function SlidingSegmentTabs({
       <TabsList
         ref={listRef}
         aria-label={ariaLabel}
-        className={cn('relative', listClassName)}
+        className={cn('relative', draggable && 'touch-pan-y select-none', listClassName)}
+        {...dragHandlers}
       >
         <motion.div
           aria-hidden
           className={thumbClass}
           initial={false}
           animate={{
-            left: thumb.width > 0 ? thumb.left : 0,
+            left: dragLeft ?? (thumb.width > 0 ? thumb.left : 0),
             width: thumb.width,
             top: thumb.height > 0 ? thumb.top : 0,
             height: thumb.height,
             opacity: thumb.width > 0 ? 1 : 0,
           }}
-          transition={thumbMotion === 'snap' ? { duration: 0 } : spring}
+          transition={thumbMotion === 'snap' || dragLeft !== null ? { duration: 0 } : spring}
           style={{ position: 'absolute' }}
         />
         {items.map((item, i) => (
@@ -129,7 +184,11 @@ export function SlidingSegmentTabs({
               triggerRefs.current[i] = el;
             }}
             value={item.value}
-            className={cn(slidingSegmentTriggerClass, item.triggerClassName)}
+            className={cn(
+              slidingSegmentTriggerClass,
+              draggable && (dragLeft === null ? 'data-[state=active]:cursor-grab' : 'cursor-grabbing'),
+              item.triggerClassName
+            )}
           >
             {item.label}
           </TabsTrigger>

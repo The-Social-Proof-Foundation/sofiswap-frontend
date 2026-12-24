@@ -1,6 +1,6 @@
 import type { Signer } from '@socialproof/myso/cryptography';
 import type { MySoJsonRpcClient, MySoTransactionBlockResponse } from '@socialproof/myso/jsonRpc';
-import type { Transaction } from '@socialproof/myso/transactions';
+import { Transaction } from '@socialproof/myso/transactions';
 
 import { getMySoGraphQLClient } from '@/lib/myso-graphql-client';
 import { fetchOwnedObjectsPage, getMySoJsonRpcClient } from '@/lib/myso-client';
@@ -313,6 +313,8 @@ export async function resolvePostTransactionContext(input: {
 }): Promise<SptPostTransactionContext> {
   const client = getMySoGraphQLClient(input.network);
   const amount = input.reservationAmount ?? BigInt(1);
+  // GraphQL's UInt53 only accepts a JSON number.
+  if (amount > BigInt(Number.MAX_SAFE_INTEGER)) throw new Error('Reservation amount is outside the supported range.');
   const meta = await client.query<PostReserveMetaData>({
     query: /* GraphQL */ `
       query SofiSwapPostReserveMeta($id: ID!, $amount: UInt53!) {
@@ -326,7 +328,7 @@ export async function resolvePostTransactionContext(input: {
         pocConfiguration { minVaultDepositAmount }
       }
     `,
-    variables: { id: input.postId, amount: amount.toString() },
+    variables: { id: input.postId, amount: Number(amount) },
   });
   if (meta.errors?.length || !meta.data?.post) {
     throw new Error(meta.errors?.map((e) => e.message).join('; ') || 'Post was not found in GraphQL.');
@@ -421,18 +423,68 @@ export async function executeLaunchSpt(input: {
   });
 }
 
-export async function executeReserveSpt(input: {
+type PreparedSptTransaction = {
+  forceSponsored?: boolean;
+  treatAsGasCoinSplit?: boolean;
+  build: (tx: Transaction) => void;
+};
+
+export type SptGasEstimate = {
+  /** Net gas in MySo base units (computation + storage − rebate); 0 when sponsored. */
+  gas: bigint;
+  sponsored: boolean;
+};
+
+/** Dry-run a prepared SPT transaction to price its network gas without signing. */
+async function dryRunGas(
+  network: NetworkType,
+  sender: string,
+  prepared: PreparedSptTransaction
+): Promise<SptGasEstimate> {
+  if (prepared.forceSponsored) return { gas: BigInt(0), sponsored: true };
+  const client = getMySoJsonRpcClient(network);
+  const tx = new Transaction();
+  tx.setSender(sender);
+  prepared.build(tx);
+  const bytes = await tx.build({ client });
+  const dry = await client.dryRunTransactionBlock({ transactionBlock: bytes });
+  const status = dry.effects?.status;
+  if (status?.status !== 'success') throw new Error(status?.error || 'Gas dry run failed.');
+  const used = dry.effects.gasUsed;
+  const gas = BigInt(used.computationCost) + BigInt(used.storageCost) - BigInt(used.storageRebate);
+  return { gas: gas > BigInt(0) ? gas : BigInt(0), sponsored: false };
+}
+
+type ReserveSptInput = {
   network: NetworkType;
-  signer: Signer;
   sender: string;
   tokenType: SptTokenType;
   reservationPoolId: string;
   principalAmount: bigint;
   feeAmount: bigint;
   postContext?: SptPostTransactionContext;
-}): Promise<MySoTransactionBlockResponse> {
-  const config = await resolveSptChainConfig(input.network, { force: true });
-  await assertSptSharedObjectsExist(input.network, config, [
+};
+
+export async function executeReserveSpt(
+  input: ReserveSptInput & { signer: Signer }
+): Promise<MySoTransactionBlockResponse> {
+  const prepared = await prepareReserveSpt(input, true);
+  return executeAndWait({ ...input, label: 'Reserve Social Proof Token', ...prepared });
+}
+
+/** Network gas for a reservation of `principalAmount`, priced by a dry run. */
+export async function estimateReserveSptGas(input: Omit<ReserveSptInput, 'feeAmount'>): Promise<SptGasEstimate> {
+  const rules = await readSptRules(input.network);
+  const prepared = await prepareReserveSpt(
+    { ...input, feeAmount: feeFromBps(input.principalAmount, rules.reservationFeeBps) },
+    false
+  );
+  return dryRunGas(input.network, input.sender, prepared);
+}
+
+async function prepareReserveSpt(input: ReserveSptInput, verify: boolean): Promise<PreparedSptTransaction> {
+  const config = await resolveSptChainConfig(input.network, { force: verify });
+  if (verify) await assertSptSharedObjectsExist(input.network, config, [
     { id: input.reservationPoolId, label: 'reservation pool' },
     ...(input.postContext?.postId ? [{ id: input.postContext.postId, label: 'post' }] : []),
     ...(input.postContext?.beneficiaryVaultId
@@ -448,9 +500,7 @@ export async function executeReserveSpt(input: {
   const plan = await planPayment(client, input.network, input.sender, totalPayment);
   const platform = config.platformId;
 
-  return executeAndWait({
-    ...input,
-    label: 'Reserve Social Proof Token',
+  return {
     forceSponsored: plan.forceSponsored,
     treatAsGasCoinSplit: plan.useGasCoin,
     build: (tx) => {
@@ -546,20 +596,33 @@ export async function executeReserveSpt(input: {
         ],
       });
     },
-  });
+  };
 }
 
-export async function executeWithdrawSptReservation(input: {
+type WithdrawSptInput = {
   network: NetworkType;
-  signer: Signer;
   sender: string;
   tokenType: SptTokenType;
   reservationPoolId: string;
   amount: bigint;
   postContext?: SptPostTransactionContext;
-}): Promise<MySoTransactionBlockResponse> {
-  const config = await resolveSptChainConfig(input.network, { force: true });
-  await assertSptSharedObjectsExist(input.network, config, [
+};
+
+export async function executeWithdrawSptReservation(
+  input: WithdrawSptInput & { signer: Signer }
+): Promise<MySoTransactionBlockResponse> {
+  const prepared = await prepareWithdrawSpt(input, true);
+  return executeAndWait({ ...input, label: 'Withdraw SPT reservation', ...prepared });
+}
+
+/** Network gas for withdrawing `amount` from a reservation, priced by a dry run. */
+export async function estimateWithdrawSptGas(input: WithdrawSptInput): Promise<SptGasEstimate> {
+  return dryRunGas(input.network, input.sender, await prepareWithdrawSpt(input, false));
+}
+
+async function prepareWithdrawSpt(input: WithdrawSptInput, verify: boolean): Promise<PreparedSptTransaction> {
+  const config = await resolveSptChainConfig(input.network, { force: verify });
+  if (verify) await assertSptSharedObjectsExist(input.network, config, [
     { id: input.reservationPoolId, label: 'reservation pool' },
     ...(input.postContext?.postId ? [{ id: input.postContext.postId, label: 'post' }] : []),
     ...(input.postContext?.beneficiaryVaultId
@@ -568,9 +631,7 @@ export async function executeWithdrawSptReservation(input: {
   ]);
   const platform = config.platformId;
 
-  return executeAndWait({
-    ...input,
-    label: 'Withdraw SPT reservation',
+  return {
     build: (tx) => {
       const common = [tx.object(config.tokenRegistryId), tx.object(config.sptConfigId)];
       if (input.tokenType === SPT_TOKEN_TYPE_PROFILE) {
@@ -619,7 +680,7 @@ export async function executeWithdrawSptReservation(input: {
         ],
       });
     },
-  });
+  };
 }
 
 export async function executeBuySpt(input: {
