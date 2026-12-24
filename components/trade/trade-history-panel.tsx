@@ -11,6 +11,7 @@ import { tradeTableHeadClass, tradeDownTextClass, tradeUpTextClass } from '@/lib
 import { cn } from '@/lib/utils';
 import {
   withCurrency,
+  isUsdQuoteSymbol,
   createOrderPriceFormat,
   formatOrderBookAmount,
   orderBookPriceDecimals,
@@ -20,6 +21,7 @@ import type { TradePrint } from '@/lib/trade/orderbook-types';
 import { useNetwork } from '@/lib/network-provider';
 import { poolTickerForKey, spotAssetSymbolDisplay } from '@/lib/trade/trade-pool-catalog';
 
+const cents = createOrderPriceFormat(2);
 const timeFormat = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
@@ -108,7 +110,7 @@ export function TradeHistoryPanel({
                   </td>
                   <td className={cn('px-2 font-medium capitalize', tone)}>{trade.side ?? '—'}</td>
                   <td className={cn('px-2 text-center font-sans', tone)}>
-                    {withCurrency(prices.format(trade.price), quote)}
+                    {withCurrency((isUsdQuoteSymbol(quote) && trade.price >= 1 ? cents : prices).format(trade.price), quote)}
                   </td>
                   <td className="px-2 text-center font-sans">
                     {withCurrency(formatOrderBookAmount(trade.size, 8), base)}

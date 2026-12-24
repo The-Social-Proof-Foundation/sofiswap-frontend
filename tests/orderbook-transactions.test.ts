@@ -20,7 +20,15 @@ const usd = '0x1234::usd::USD';
 const auth = { network: 'localnet' as const, obNet: 'localnet' as const, sender, signer, balanceManagerObjectId: id(1) };
 let captured: ReturnType<Transaction['getData']> | null = null;
 
+const previous = process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID;
+afterEach(() => {
+  if (previous === undefined) delete process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID;
+  else process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID = previous;
+  mock.restoreAll();
+});
+
 beforeEach(() => {
+  process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID = id(3);
   captured = null;
   mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected request: all transaction tests must be offline'); });
   for (const network of ['localnet', 'testnet'] as const) {
@@ -37,7 +45,7 @@ beforeEach(() => {
     });
   }
 });
-afterEach(() => mock.restoreAll());
+
 
 function moves() {
   assert.ok(captured);
@@ -87,6 +95,8 @@ test('sponsored native deposit resolves sender coins, never sponsor gas, and pin
 test('limit buys, market sells, and cancel use discovered pool and manager objects', async () => {
   const order = { ...auth, poolKey: 'MYSO_USD', clientOrderId: '123', quantity: 1 };
   await executePlaceLimitOrder({ ...order, side: 'buy', price: 2 });
+  assert.ok(moves().some((move) => move.function === 'orderbook_fee_recipient'));
+  assert.ok(captured!.inputs.some((input) => input.$kind === 'UnresolvedObject' && input.UnresolvedObject.objectId === id(3)));
   assert.equal(moves().at(-1)?.function, 'place_limit_order');
   assert.deepEqual(moves().at(-1)?.typeArguments, [myso, usd]);
   assert.ok(captured!.inputs.some((input) => input.$kind === 'UnresolvedObject' && input.UnresolvedObject.objectId === id(2)));

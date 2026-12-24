@@ -88,11 +88,17 @@ function SearchAvatar({ item, reserved }: { item: SpotlightItem; reserved: numbe
 export function TradeMarketSearch({
   open,
   items,
+  loading,
+  unavailable,
+  onRetry,
   onClose,
   onSelect,
 }: {
   open: boolean;
   items: SpotlightItem[];
+  loading: boolean;
+  unavailable: boolean;
+  onRetry: () => void;
   onClose: () => void;
   onSelect: (item: SpotlightItem) => void;
 }) {
@@ -190,10 +196,16 @@ export function TradeMarketSearch({
             esc
           </kbd>
         </div>
+        {unavailable && !loading && (
+          <div role="status" className="flex items-center justify-between border-b border-trade-shell px-4 py-2 text-sm">
+            Spot markets are unavailable
+            <button type="button" className="p-2 text-primary" onClick={onRetry}>Retry</button>
+          </div>
+        )}
         <div id="trade-market-search-list" role="listbox" className="max-h-[min(28.5rem,65dvh)] overflow-y-auto overscroll-contain">
           {rows.length === 0 ? (
             <p className="px-4 py-10 text-center text-sm text-muted-foreground">
-              {query.trim() ? 'No markets match that search.' : 'No markets on this network yet.'}
+              {loading ? 'Loading markets…' : unavailable ? 'Search results may be incomplete.' : query.trim() ? 'No markets match that search.' : 'No markets on this network yet.'}
             </p>
           ) : (
             rows.map((item, index) => {

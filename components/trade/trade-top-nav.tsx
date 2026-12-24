@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from 'sonner';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
@@ -304,8 +305,8 @@ export function TradeTopNav({
   };
 
   const onSignIn = () => {
-    void signIn('none').catch((e) => {
-      console.error('[TradeTopNav] signIn', e);
+    void signIn('none').catch(() => {
+      toast.error('Could not start sign-in. Check your connection and try again.');
     });
   };
 

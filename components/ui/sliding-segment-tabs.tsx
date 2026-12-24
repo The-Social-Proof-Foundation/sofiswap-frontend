@@ -18,8 +18,8 @@ export const slidingSegmentTriggerClass = cn(
 
 const thumbClass = cn(
   'pointer-events-none z-0 rounded-lg will-change-[left,width,top,height]',
-  'bg-background shadow-[0_1px_3px_rgba(0,0,0,0.12),0_1px_1px_rgba(0,0,0,0.04)]',
-  'dark:bg-zinc-800/95 dark:shadow-[0_3px_10px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]'
+  'bg-background shadow-[0_0_3px_rgba(0,0,0,0.12),0_0_1px_rgba(0,0,0,0.04)]',
+  'dark:bg-zinc-800/95 dark:shadow-[0_0_10px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.06)]'
 );
 
 export type SlidingSegmentItem = {

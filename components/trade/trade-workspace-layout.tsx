@@ -186,10 +186,10 @@ function OpenTradesSection({
       ) : undefined;
 
     return [
-      { id: 'open-orders', label: 'Open Orders' },
+      { id: 'open-orders', label: 'Limit Orders' },
       {
         id: 'my-trades',
-        label: 'My Trades',
+        label: 'Market Trades',
         suffix: myTradesSuffix,
       },
       {

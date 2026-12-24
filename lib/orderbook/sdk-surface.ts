@@ -95,19 +95,23 @@ export function orderbookPluginOptionsForNetwork(obNet: OrderbookRuntimeNetwork)
   deployment: { packageIds: OrderbookPackageIds } | undefined;
 } {
   const m = obNet === 'localnet' ? tryReadLocalnetManifestFromEnv() : null;
-  if (m) {
-    const packageIds = buildPackageIdsFromManifest(m);
-    return {
-      address: packageIds.ORDERBOOK_PACKAGE_ID,
-      coins: orderbookCoinsForSdkNetwork(obNet),
-      pools: orderbookPoolsForSdkNetwork(obNet),
-      deployment: { packageIds },
-    };
+  const treasury = obNet === 'localnet'
+    ? process.env.NEXT_PUBLIC_LOCALNET_ECOSYSTEM_TREASURY_ID
+    : obNet === 'mainnet'
+      ? process.env.NEXT_PUBLIC_MAINNET_ECOSYSTEM_TREASURY_ID
+      : undefined;
+  const packageIds = m
+    ? buildPackageIdsFromManifest(m)
+    : packageIdsForPlugin(obNet, getResolvedOrderbookDeployment(obNet).orderbookPackageId);
+  if (treasury?.trim()) {
+    const address = treasury.trim();
+    if (!/^0x[0-9a-fA-F]{1,64}$/.test(address) || /^0x0+$/.test(address)) {
+      throw new Error('Invalid ecosystem treasury object ID for ' + obNet);
+    }
+    packageIds.ECOSYSTEM_TREASURY_ID = address;
   }
-  const { orderbookPackageId } = getResolvedOrderbookDeployment(obNet);
-  const packageIds = packageIdsForPlugin(obNet, orderbookPackageId);
   return {
-    address: orderbookPackageId,
+    address: packageIds.ORDERBOOK_PACKAGE_ID,
     coins: orderbookCoinsForSdkNetwork(obNet),
     pools: orderbookPoolsForSdkNetwork(obNet),
     deployment: { packageIds },

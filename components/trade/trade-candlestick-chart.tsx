@@ -62,6 +62,7 @@ export type ChartLegendCandle = {
 };
 
 export function TradeCandlestickChart({
+  interval,
   data,
   line = false,
   className,
@@ -71,6 +72,7 @@ export function TradeCandlestickChart({
   onLegendChange,
   'aria-label': ariaLabel = 'Spot price candlestick chart',
 }: {
+  interval: string;
   data: CandlestickData[] | null;
   line?: boolean;
   className?: string;
@@ -87,6 +89,7 @@ export function TradeCandlestickChart({
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const priceLineRef = useRef<IPriceLine | null>(null);
   const colorsRef = useRef({ up: '#9AE19D', down: '#f07167' });
+  const paintedInterval = useRef(interval);
   const dataRef = useRef(data);
   const loadOlderRef = useRef(onLoadOlder);
   loadOlderRef.current = onLoadOlder;
@@ -211,8 +214,15 @@ export function TradeCandlestickChart({
     if (data?.length) {
       series.applyOptions({ priceFormat: priceFormatForCandles(data) });
     }
-    paintSeries(chart, series, volume, data, colorsRef.current, priceLineRef);
-  }, [data]);
+    const switched = paintedInterval.current !== interval;
+    paintedInterval.current = interval;
+    paintSeries(chart, series, volume, data, colorsRef.current, priceLineRef, switched);
+    if (switched && data?.length && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      containerRef.current?.animate([{ opacity: 0.65 }, { opacity: 1 }], {
+        duration: 160, easing: 'ease-out',
+      });
+    }
+  }, [data, interval]);
 
   const overlay =
     status === 'loading' ? (
@@ -250,11 +260,12 @@ function paintSeries(
   volume: ISeriesApi<'Histogram'>,
   data: CandlestickData[] | null,
   colors: { up: string; down: string },
-  priceLineRef: { current: IPriceLine | null }
+  priceLineRef: { current: IPriceLine | null },
+  resetRange = false
 ) {
   const scale = chart.timeScale();
   const range = scale.getVisibleLogicalRange();
-  const priorFirst = series.dataByIndex(0)?.time;
+  const priorFirst = resetRange ? undefined : series.dataByIndex(0)?.time;
   if (priceLineRef.current) {
     series.removePriceLine(priceLineRef.current);
     priceLineRef.current = null;

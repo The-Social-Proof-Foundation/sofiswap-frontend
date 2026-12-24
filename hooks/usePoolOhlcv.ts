@@ -40,6 +40,8 @@ export function usePoolOhlcv({
   const { currentNetwork } = useNetwork();
   const adaptiveMs = useAdaptiveTradePollMs(8000);
   const pollIntervalMs = pollIntervalMsProp ?? adaptiveMs;
+  const requestKey = JSON.stringify([currentNetwork, poolName, interval, startTime, endTime, limit]);
+  const [dataKey, setDataKey] = useState(requestKey);
   const [data, setData] = useState<CandlestickData[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -54,9 +56,10 @@ export function usePoolOhlcv({
    * left out on purpose so a tab or intersection flip keeps the candles already drawn.
    */
   useEffect(() => {
+    setDataKey(requestKey);
     setData(null);
     setError(null);
-  }, [poolName, interval, startTime, endTime, limit, currentNetwork]);
+  }, [requestKey]);
 
   useEffect(() => {
     if (!enabled || !poolName.trim()) {
@@ -120,5 +123,6 @@ export function usePoolOhlcv({
     currentNetwork,
   ]);
 
+  if (dataKey !== requestKey) return { data: null, error: null, isLoading: enabled, refresh };
   return { data, error, isLoading, refresh };
 }

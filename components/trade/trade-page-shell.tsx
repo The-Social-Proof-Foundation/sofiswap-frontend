@@ -56,6 +56,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
   type RefCallback,
@@ -82,6 +83,7 @@ const TradeCandlestickChart = dynamic(
 
 const DEFAULT_INTERVAL: OhlcvInterval = '1h';
 const DEFAULT_LIMIT = 200;
+const EMPTY_CANDLES: never[] = [];
 
 function isSearchHotkeyBlockedTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
@@ -154,7 +156,7 @@ function TradeChartWorkspace({
     low: number;
     close: number;
   } | null>(null);
-  const { data, error, isLoading } = usePoolOhlcv({
+  const { data, error } = usePoolOhlcv({
     poolName,
     interval: chartInterval,
     limit: DEFAULT_LIMIT,
@@ -180,7 +182,7 @@ function TradeChartWorkspace({
     return { price, bid: summary?.highest_bid, ask: summary?.lowest_ask };
   }, [book, markets, poolName]);
 
-  useEffect(() => setHoverCandle(null), [poolName, chartInterval, line]);
+
   const { rows, usePricing } = useMemo(
     () => selectChartWindow(data ?? [], pricing.data ?? [], chartInterval),
     [data, pricing.data, chartInterval]
@@ -195,16 +197,44 @@ function TradeChartWorkspace({
     [markets, poolName]
   );
 
-  const legend = hoverCandle ?? chartData.at(-1) ?? null;
-  const legendUp = legend != null && legend.close >= legend.open;
+
+  // Both sources decide which window is drawn, so wait for both before painting:
+  // drawing the sparse book first and swapping to reference prices looks broken.
+  const bookSettled = data != null || error != null;
+  const pricingSettled = !pricingUrl || (pricing.data?.length ?? 0) > 0 || !pricing.isLoading;
+  const chartReady = !ohlcvEnabled || (bookSettled && pricingSettled);
+  // Retain only the last successful window for this market, never another pool's prices.
+  const marketKey = JSON.stringify([currentNetwork, poolName]);
+  const lastWindow = useRef<{
+    marketKey: string;
+    interval: OhlcvInterval;
+    rows: typeof chartData;
+    reference: boolean;
+  } | null>(null);
+  useEffect(() => {
+    if (lastWindow.current?.marketKey !== marketKey) lastWindow.current = null;
+    if (ohlcvEnabled && chartReady && chartData.length) {
+      lastWindow.current = { marketKey, interval: chartInterval, rows: chartData, reference: usePricing };
+    }
+  }, [marketKey, ohlcvEnabled, chartReady, chartData, chartInterval, usePricing]);
+
+  const retained = lastWindow.current?.marketKey === marketKey && (!chartReady || !chartData.length)
+    ? lastWindow.current : null;
+  const shownData = retained?.rows ?? (chartReady ? chartData : EMPTY_CANDLES);
+  const shownInterval = retained?.interval ?? chartInterval;
+  const shownReference = retained?.reference ?? usePricing;
+  useEffect(() => setHoverCandle(null), [marketKey, shownInterval, shownReference, line]);
 
   const chartStatus = useMemo(() => {
     if (!ohlcvEnabled) return 'empty' as const;
-    if ((isLoading || pricing.isLoading) && !chartData.length) return 'loading' as const;
+    if (!chartReady) return 'loading' as const;
     if (error && !chartData.length) return 'error' as const;
     if (!chartData.length) return 'empty' as const;
     return null;
-  }, [ohlcvEnabled, isLoading, pricing.isLoading, error, chartData]);
+  }, [ohlcvEnabled, chartReady, error, chartData]);
+
+  const legend = hoverCandle ?? shownData.at(-1) ?? null;
+  const legendUp = legend != null && legend.close >= legend.open;
 
   return (
     <div
@@ -254,8 +284,11 @@ function TradeChartWorkspace({
         </div>
         {legend && (
           <div className="ml-auto flex min-h-[32px] max-w-full items-center gap-2 overflow-x-auto px-3 max-lg:w-full max-lg:flex-wrap max-lg:justify-between max-lg:gap-x-1 max-lg:gap-y-1 max-lg:py-1.5 whitespace-nowrap text-[11px] font-medium text-muted-foreground">
-            {usePricing && <span title="Reference prices from DripDrop. Volume reflects SofiSwap only.">Reference</span>}
-            <span className="max-sm:hidden">{INTERVAL_LABEL[chartInterval]}</span>
+            {shownReference && <span title="Reference prices from DripDrop. Volume reflects SofiSwap only.">Reference</span>}
+            <span className={retained ? undefined : 'max-sm:hidden'}>{INTERVAL_LABEL[shownInterval]}</span>
+            {retained && ohlcvEnabled && (
+              <span role="status">{!chartReady ? 'Loading' : error ? 'Unavailable' : 'No data for'} {INTERVAL_LABEL[chartInterval]}</span>
+            )}
             {([
               ['O', legend.open],
               ['H', legend.high],
@@ -278,10 +311,11 @@ function TradeChartWorkspace({
       <TradeCandlestickChart
         className="flex-1"
         line={line}
-        key={JSON.stringify([currentNetwork, poolName, chartInterval, usePricing])}
-        onLoadOlder={usePricing ? pricing.loadOlder : undefined}
-        data={chartData}
-        status={chartStatus}
+        key={marketKey}
+        interval={shownInterval}
+        onLoadOlder={!retained && usePricing ? pricing.loadOlder : undefined}
+        data={shownData}
+        status={retained ? null : chartStatus}
         errorMessage={error}
         onLegendChange={setHoverCandle}
         aria-label={`${poolName} ${line ? 'line' : 'candlestick'} chart`}
@@ -523,6 +557,9 @@ export function TradePageShell() {
       <TradeMarketSearch
         open={poolSpotlightOpen}
         items={allSpotlightItems}
+        loading={marketsLoading}
+        unavailable={Boolean(marketError)}
+        onRetry={refreshMarkets}
         onClose={() => setPoolSpotlightOpen(false)}
         onSelect={onPoolSpotlightSelect}
       />
