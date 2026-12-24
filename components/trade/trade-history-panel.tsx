@@ -109,7 +109,7 @@ export function TradeHistoryPanel({
                     <MarketPair base={base} quote={quote} />
                   </td>
                   <td className={cn('px-2 font-medium capitalize', tone)}>{trade.side ?? '—'}</td>
-                  <td className={cn('px-2 text-center font-sans', tone)}>
+                  <td className="px-2 text-center font-sans text-foreground dark:text-white">
                     {withCurrency((isUsdQuoteSymbol(quote) && trade.price >= 1 ? cents : prices).format(trade.price), quote)}
                   </td>
                   <td className="px-2 text-center font-sans">

@@ -175,13 +175,13 @@ function OpenTradesSection({
   const tabs = useMemo((): UnderlineTabItem[] => {
     const tradeHistorySuffix =
       tradeHistoryCount > 0 ? (
-        <span className="text-[10px] font-normal tabular-nums text-muted-foreground">
+        <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
           ({tradeHistoryCount})
         </span>
       ) : undefined;
     const myTradesSuffix =
       myTradesCount > 0 ? (
-        <span className="text-[10px] font-normal tabular-nums text-muted-foreground">
+        <span className="text-[13px] font-medium tabular-nums text-muted-foreground">
           ({myTradesCount})
         </span>
       ) : undefined;

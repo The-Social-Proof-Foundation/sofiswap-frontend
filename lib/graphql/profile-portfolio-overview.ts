@@ -294,3 +294,36 @@ export async function fetchProfilePortfolioOverview(
     profile: res.data?.profile,
   };
 }
+
+/** Account identity does not depend on membership or portfolio balances. */
+export type AccountMenuProfile = Pick<ProfilePortfolioOverviewProfile,
+  'address' | 'username' | 'displayName' | 'profilePhoto' | 'followersCount' |
+  'followingCount' | 'socialProofTokenAddress' | 'reservationPoolAddress'
+> & {
+  socialProofToken: Pick<ProfilePortfolioSocialProofToken,
+    'tokenAddress' | 'reservationPoolId' | 'reservationPercentage' | 'requiredThreshold' | 'totalReserved'
+  > | null;
+  reservationHoldings: Pick<ProfilePortfolioReservationHolding, 'thresholdMet'>[];
+};
+
+export const ACCOUNT_MENU_PROFILE_QUERY = /* GraphQL */ `
+  query AccountMenuProfile($address: MySoAddress!) {
+    profile(address: $address) {
+      address username displayName profilePhoto followersCount followingCount
+      socialProofTokenAddress reservationPoolAddress
+      socialProofToken {
+        tokenAddress reservationPoolId reservationPercentage requiredThreshold totalReserved
+      }
+      reservationHoldings(limit: 10, offset: 0) { thresholdMet }
+    }
+  }
+`;
+
+export async function fetchAccountMenuProfile(address: string, network: NetworkType) {
+  const result = await getMySoGraphQLClient(network).query<{ profile: AccountMenuProfile | null }>({
+    query: ACCOUNT_MENU_PROFILE_QUERY,
+    variables: { address },
+  });
+  if (!result.data?.profile && result.errors?.length) throw new Error('Unable to load MySocial profile');
+  return result.data?.profile ?? null;
+}

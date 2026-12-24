@@ -2,7 +2,8 @@
 
 import type { SpotlightItem } from '@sehaj23/react-spotlight-search';
 import { ChevronRight, Search } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRingGradientFromImage } from '@/hooks/useRingGradientFromImage';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
 import { assetName, PairLabel, TokenMark } from './token-mark';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -58,29 +59,35 @@ function quoteFor(item: SpotlightItem, markets: OrderbookMarketSummary[]) {
 function SearchAvatar({ item, reserved }: { item: SpotlightItem; reserved: number | null }) {
   const symbol = baseSymbol(item);
   const isSpt = item.id.startsWith('spt:') || item.id.startsWith('owned:');
-  const square = item.id.includes(':post:') || item.url.includes('/post/');
+  const post = item.id.includes(':post:') || item.url.includes('/post/');
+  const gradientId = useId().replace(/:/g, '');
+  const { ringGradient } = useRingGradientFromImage(isSpt && reserved ? item.icon : null);
+
+  if (!isSpt) return <TokenMark symbol={symbol} image={item.icon} className="h-10 w-10" />;
+
+  const outline = post
+    ? <rect x="5" y="1" width="30" height="38" rx="8" pathLength={100} />
+    : <circle cx="20" cy="20" r="19" pathLength={100} />;
 
   return (
     <span className="relative grid h-10 w-10 shrink-0 place-items-center" aria-hidden>
-      <TokenMark
-        symbol={symbol}
-        image={item.icon}
-        square={square}
-      />
-      {isSpt && (
-        <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" fill="none" strokeWidth={1.5}>
-          <rect x="1" y="1" width="38" height="38" rx={square ? 9 : 19} className="stroke-muted-foreground/40" />
-          {reserved != null && reserved > 0 && (
-            <rect
-              x="1" y="1" width="38" height="38" rx={square ? 9 : 19}
-              pathLength="100" transform="rotate(180 20 20)"
-              className="stroke-primary motion-safe:transition-[stroke-dasharray] motion-safe:duration-300"
-              strokeLinecap="round"
-              strokeDasharray={`${reserved} 100`}
-            />
-          )}
-        </svg>
-      )}
+      <TokenMark symbol={symbol} image={item.icon} square={post} className={post ? 'h-8 w-6' : undefined} />
+      <svg viewBox="0 0 40 40" className="absolute inset-0 h-full w-full" fill="none" strokeWidth={1.5}>
+        <defs>
+          <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop stopColor={ringGradient?.from ?? '#DFFFA8'} />
+            <stop offset="1" stopColor={ringGradient?.to ?? '#9AE19D'} />
+          </linearGradient>
+        </defs>
+        <g className="stroke-muted-foreground/35">{outline}</g>
+        {reserved != null && reserved > 0 && (
+          <g stroke={`url(#${gradientId})`} transform={post ? 'rotate(180 20 20)' : 'rotate(90 20 20)'}
+            className="motion-safe:transition-[stroke-dasharray] motion-safe:duration-300"
+            strokeLinecap="round" strokeDasharray={`${reserved} 100`}>
+            {outline}
+          </g>
+        )}
+      </svg>
     </span>
   );
 }

@@ -18,7 +18,10 @@ import {
 import Image from 'next/image';
 import Link from 'next/link';
 import { useTheme } from 'next-themes';
-import { useCallback, useEffect, useState, type PointerEvent } from 'react';
+import { useRingGradientFromImage } from '@/hooks/useRingGradientFromImage';
+import { usePolledResource } from '@/hooks/usePolledResource';
+import { getSocialIndexerRestBaseUrl } from '@/lib/social-indexer/base-url';
+import { useCallback, useEffect, useId, useState, type PointerEvent } from 'react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
@@ -29,7 +32,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import type { ProfilePortfolioOverviewProfile } from '@/lib/graphql/profile-portfolio-overview';
+import type { AccountMenuProfile } from '@/lib/graphql/profile-portfolio-overview';
 import { buildMysocialWalletExplorerHref } from '@/lib/mysocial-wallet-explorer';
 import { useNetwork } from '@/lib/network-provider';
 import { NETWORK_LABELS, type NetworkType } from '@/lib/network-utils';
@@ -168,32 +171,25 @@ export function ProfileMenuWalletCopyRow({
   );
 }
 
-function profileInitial(profile: ProfilePortfolioOverviewProfile | null | undefined): string {
+function profileInitial(profile: AccountMenuProfile | null | undefined): string {
   const name = profile?.displayName?.trim() || profile?.username?.trim() || '';
   if (name.length) return name.slice(0, 1).toUpperCase();
   return '?';
 }
 
-function mysocialProfileHref(profile: ProfilePortfolioOverviewProfile | null): string {
+function mysocialProfileHref(profile: AccountMenuProfile | null): string {
   const u = profile?.username?.replace(/^@/, '').trim();
   if (u) return `${MYSOCIAL_ORIGIN}/@${u}`;
   return `${MYSOCIAL_ORIGIN}/ecosystem/sofiswap`;
 }
 
-function mysocialEditProfileHref(profile: ProfilePortfolioOverviewProfile | null): string {
+function mysocialEditProfileHref(profile: AccountMenuProfile | null): string {
   const u = profile?.username?.replace(/^@/, '').trim();
   if (u) return `${MYSOCIAL_ORIGIN}/@${u}/edit`;
   return `${MYSOCIAL_ORIGIN}/settings/profile`;
 }
 
 
-/** Matches how sofi logo is shown in {@link TradeTopNav} (`h-8 w-8`). */
-export const TRADE_NAV_LOGO_PX = 32;
-
-/**
- * Whether to draw the reservation ring and shrink the photo inside it.
- * No SPT, no reservation pools/holdings, and 0% → logo-sized avatar only (no ring).
- */
 function parseReservedAmount(
   value: string | number | null | undefined
 ): number {
@@ -205,19 +201,19 @@ function parseReservedAmount(
   return Number.isFinite(n) ? n : 0;
 }
 
-function hasLaunchedSocialProofToken(profile: ProfilePortfolioOverviewProfile): boolean {
+function hasLaunchedSocialProofToken(profile: AccountMenuProfile): boolean {
   if (profile.socialProofTokenAddress?.trim()) return true;
   return Boolean(profile.socialProofToken?.tokenAddress?.trim());
 }
 
-function hasReservationPoolIdentity(profile: ProfilePortfolioOverviewProfile): boolean {
+function hasReservationPoolIdentity(profile: AccountMenuProfile): boolean {
   if (profile.socialProofToken?.reservationPoolId?.trim()) return true;
   return Boolean(profile.reservationPoolAddress?.trim());
 }
 
 function reservationThresholdMet(
-  profile: ProfilePortfolioOverviewProfile,
-  spt: NonNullable<ProfilePortfolioOverviewProfile['socialProofToken']>
+  profile: AccountMenuProfile,
+  spt: NonNullable<AccountMenuProfile['socialProofToken']>
 ): boolean {
   if ((profile.reservationHoldings ?? []).some((h) => h.thresholdMet === true)) return true;
   const req = parseReservedAmount(spt.requiredThreshold);
@@ -232,7 +228,7 @@ function reservationThresholdMet(
  * `launch` takes precedence when the pool is full and the threshold is satisfied.
  */
 export function getProfileTokenMenuAction(
-  profile: ProfilePortfolioOverviewProfile | null | undefined
+  profile: AccountMenuProfile | null | undefined
 ): 'launch' | 'enable' | null {
   if (!profile) return null;
   if (hasLaunchedSocialProofToken(profile)) return null;
@@ -257,29 +253,16 @@ export function getProfileTokenMenuAction(
 }
 
 export function getReservationRingState(
-  profile: ProfilePortfolioOverviewProfile | null | undefined
+  profile: AccountMenuProfile | null | undefined
 ): { showRing: boolean; percent: number } {
-  const spt = profile?.socialProofToken ?? null;
-  const pct = parseReservationPercent(
-    spt?.reservationPercentage != null ? String(spt.reservationPercentage) : null
-  );
-
-  if (!spt) {
-    return { showRing: false, percent: 0 };
-  }
-
-  const reservedNum = parseReservedAmount(spt.totalReserved);
-  const hasReservedAmount = reservedNum > 0;
-  const hasReservationHoldings = (profile?.reservationHoldings?.length ?? 0) > 0;
-
-  const hasReservationActivity =
-    pct > 0 || hasReservedAmount || hasReservationHoldings;
-
-  if (!hasReservationActivity) {
-    return { showRing: false, percent: 0 };
-  }
-
-  return { showRing: true, percent: pct };
+  if (!profile) return { showRing: false, percent: 0 };
+  if (profile.socialProofTokenAddress?.trim()) return { showRing: true, percent: 100 };
+  const spt = profile.socialProofToken;
+  const threshold = parseReservedAmount(spt?.requiredThreshold);
+  const percent = threshold > 0
+    ? Math.min(100, Math.max(0, 100 * parseReservedAmount(spt?.totalReserved) / threshold))
+    : parseReservationPercent(spt?.reservationPercentage);
+  return { showRing: hasReservationPoolIdentity(profile), percent };
 }
 
 function ProfileAvatarPlain({
@@ -295,7 +278,7 @@ function ProfileAvatarPlain({
 }) {
   return (
     <div
-      className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted', className)}
+      className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted', className)}
       style={{ width: sizePx, height: sizePx }}
     >
       {photoUrl ? (
@@ -327,100 +310,66 @@ export function ProfileAvatarWithReservationRing({
   profile,
   variant,
   className,
+  fallbackPercent,
 }: {
+  fallbackPercent?: number | null;
   photoUrl: string | null;
   label: string;
-  profile: ProfilePortfolioOverviewProfile | null | undefined;
+  profile: AccountMenuProfile | null | undefined;
   variant: 'trigger' | 'menu';
   className?: string;
 }) {
   const { showRing, percent } = getReservationRingState(profile);
-
-  const logoPx = TRADE_NAV_LOGO_PX;
-  const plainMenuPx = 40;
-
+  const progress = fallbackPercent ?? percent;
+  const id = useId().replace(/:/g, '');
+  const { ringGradient, onAvatarImageLoad, onAvatarImageError } =
+    useRingGradientFromImage(showRing ? photoUrl : null);
+  const trigger = variant === 'trigger';
+  const size = trigger ? 36 : 48;
   if (!showRing) {
-    const px = variant === 'trigger' ? logoPx : plainMenuPx;
-    return <ProfileAvatarPlain photoUrl={photoUrl} label={label} sizePx={px} className={className} />;
+    return <ProfileAvatarPlain photoUrl={photoUrl} label={label} sizePx={size} className={className} />;
   }
 
-  /**
-   * Ring path uses `ringPad`; avatar is inset MORE (`avatarInset`) so the photo sits inside the ring’s
-   * inner edge with visible gutter (same `pad` on ring + photo hid the stroke under the image).
-   */
-  const outer = variant === 'trigger' ? 52 : 64;
-  const stroke = percent >= 100 ? 2 : 1.65;
-  const ringPad = 4.5;
-  /** Clear space between ring (inside edge) and profile disc */
-  const ringToAvatarGap = 4;
-  const avatarInset = ringPad + stroke / 2 + ringToAvatarGap;
-  const vb = outer;
-  const c = vb / 2;
-  const r = c - ringPad;
-  const cLen = 2 * Math.PI * r;
-  const dash = (percent / 100) * cLen;
+  // MySocial md keeps the photo full size. navDropdown contains the ring inside 48px.
+  const stroke = trigger ? 1.75 : 2.35;
+  const inset = (trigger ? 3.25 : 4) + stroke / 2;
+  const outer = trigger ? size + 2 * inset : size;
+  const center = outer / 2;
+  const radius = center - stroke / 2;
 
   return (
-    <div
-      className={cn(
-        'relative shrink-0 rounded-full bg-muted/50 dark:bg-muted/30',
-        className
-      )}
-      style={{ width: outer, height: outer }}
-    >
+    <div className={cn('group relative shrink-0 rounded-full', className)} style={{ width: outer, height: outer }}>
       <svg
-        className="absolute inset-0 rotate-90"
-        width={outer}
-        height={outer}
-        viewBox={`0 0 ${vb} ${vb}`}
+        className="pointer-events-none absolute inset-0 rotate-90 transition-transform duration-150 group-hover:scale-[1.015]"
+        style={{ width: outer, height: outer }}
+        viewBox={`0 0 ${outer} ${outer}`}
+        fill="none"
+        strokeWidth={stroke}
         aria-hidden
       >
-        <circle
-          cx={c}
-          cy={c}
-          r={r}
-          fill="none"
-          className="stroke-muted-foreground/35"
-          strokeWidth={stroke}
-        />
-        <circle
-          cx={c}
-          cy={c}
-          r={r}
-          fill="none"
-          className="transition-[stroke-dasharray,stroke-width] duration-300 ease-out [stroke:var(--ring)]"
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={`${dash} ${cLen}`}
-        />
+        <defs>
+          <linearGradient id={id} x1="0%" x2="100%" y1="0%" y2="0%">
+            <stop stopColor={ringGradient?.from ?? '#DFFFA8'} />
+            <stop offset="1" stopColor={ringGradient?.to ?? '#9AE19D'} />
+          </linearGradient>
+        </defs>
+        <circle cx={center} cy={center} r={radius} stroke="white" strokeOpacity={trigger ? 0.15 : 0.08} />
+        {progress > 0 && (
+          <circle cx={center} cy={center} r={radius} stroke={`url(#${id})`}
+            pathLength={100} strokeDasharray={`${progress} 100`} strokeLinecap="round"
+            className="motion-safe:transition-[stroke-dasharray] duration-300" />
+        )}
       </svg>
       <div
-        className="absolute flex items-center justify-center overflow-hidden rounded-full bg-muted"
-        style={{
-          top: avatarInset,
-          left: avatarInset,
-          right: avatarInset,
-          bottom: avatarInset,
-        }}
+        className="absolute flex items-center justify-center overflow-hidden rounded-full border border-border bg-muted transition-transform duration-150 group-hover:scale-105"
+        style={{ inset }}
       >
         {photoUrl ? (
-          <Image
-            src={photoUrl}
-            alt=""
-            width={48}
-            height={48}
-            className="h-full w-full object-cover"
-            unoptimized
-          />
+          <Image src={photoUrl} alt="" width={size} height={size} unoptimized loading="eager"
+            onLoad={(event) => onAvatarImageLoad(event.currentTarget)} onError={onAvatarImageError}
+            className="h-full w-full object-cover" />
         ) : (
-          <span
-            className={cn(
-              'font-semibold text-muted-foreground',
-              outer >= 48 ? 'text-lg' : 'text-sm'
-            )}
-          >
-            {label}
-          </span>
+          <span className="font-semibold text-muted-foreground">{label}</span>
         )}
       </div>
     </div>
@@ -428,7 +377,7 @@ export function ProfileAvatarWithReservationRing({
 }
 
 const profileMenuAvatarTriggerButtonClass =
-  'inline-flex shrink-0 rounded-full outline-none hover:bg-accent/40 focus-visible:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
+  'inline-flex h-10 w-10 items-center justify-center shrink-0 rounded-full outline-none focus-visible:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
 
 function ProfileMenuThemeToggle({ className }: { className?: string }) {
   const [mounted, setMounted] = useState(false);
@@ -481,20 +430,34 @@ export function TradeNavProfileMenu({
   signOut,
 }: {
   walletAddress: string;
-  profile: ProfilePortfolioOverviewProfile | null | undefined;
+  profile: AccountMenuProfile | null | undefined;
   signOut: () => void;
 }) {
   const [environmentExpanded, setEnvironmentExpanded] = useState(false);
 
   const { currentNetwork, changeNetwork, isChangingNetwork } = useNetwork();
+  const pool = profile?.reservationPoolAddress?.trim();
+  const needsFill = pool && !profile?.socialProofTokenAddress &&
+    !parseReservedAmount(profile?.socialProofToken?.requiredThreshold) &&
+    !parseReservationPercent(profile?.socialProofToken?.reservationPercentage);
+  const poolUrl = needsFill
+    ? `${getSocialIndexerRestBaseUrl(currentNetwork)}/spt/reservation-pools/${encodeURIComponent(pool)}`
+    : null;
+  const loadFill = useCallback(async () => {
+    if (!poolUrl) return null;
+    const response = await fetch(poolUrl);
+    if (!response.ok) return null;
+    const json = await response.json();
+    const data = json?.data ?? json;
+    const threshold = parseReservedAmount(data?.required_threshold);
+    return threshold > 0 ? Math.min(100, 100 * parseReservedAmount(data?.total_reserved) / threshold) : null;
+  }, [poolUrl]);
+  const { data: fallbackPercent } = usePolledResource(poolUrl, loadFill, 60000);
   const photo = resolveProfilePhotoUrl(profile?.profilePhoto ?? null);
   const hasProfile = profile != null;
   const usernameClean = profile?.username?.replace(/^@/, '').trim() ?? '';
-  const profileHeadline = !hasProfile
-    ? 'anonymous'
-    : usernameClean
-      ? `@${usernameClean}`
-      : 'MySocial profile';
+  const fullName = profile?.displayName?.trim();
+  const profileHeadline = fullName || (usernameClean ? `@${usernameClean}` : 'MySocial account');
   const profileHref = mysocialProfileHref(profile ?? null);
   const walletExplorerHref = buildMysocialWalletExplorerHref(walletAddress);
   const editHref = mysocialEditProfileHref(profile ?? null);
@@ -521,6 +484,7 @@ export function TradeNavProfileMenu({
             photoUrl={photo}
             label={ringLabel}
             profile={profile}
+            fallbackPercent={fallbackPercent}
             variant="trigger"
           />
         </button>
@@ -531,7 +495,7 @@ export function TradeNavProfileMenu({
         className="trade-overlay z-[200] max-h-[var(--radix-dropdown-menu-content-available-height)] w-[min(calc(100vw-2rem),19rem)] overflow-y-auto rounded-xl border border-trade-shell bg-popover p-0 shadow-xl"
       >
         <div className="space-y-0 border-b border-trade-shell">
-          <div className="flex items-start gap-1 px-3 pb-2 pt-1.5">
+          <div className="flex items-start gap-3 px-3 py-3">
             <Link
               href={profileHref}
               target="_blank"
@@ -546,6 +510,7 @@ export function TradeNavProfileMenu({
                 photoUrl={photo}
                 label={ringLabel}
                 profile={profile}
+                fallbackPercent={fallbackPercent}
                 variant="menu"
               />
             </Link>
@@ -563,7 +528,10 @@ export function TradeNavProfileMenu({
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="min-w-0 truncate text-sm leading-tight text-primary">
-                    {profileHeadline}
+                    <span className="block truncate font-semibold text-foreground">{profileHeadline}</span>
+                    {fullName && usernameClean && (
+                      <span className="block truncate text-xs text-muted-foreground">@{usernameClean}</span>
+                    )}
                   </span>
                   <ChevronRight
                     className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
@@ -576,12 +544,12 @@ export function TradeNavProfileMenu({
               </div>
               {hasProfile ? (
                 <p className="mt-0.5 pl-px text-sm leading-tight">
-                  <span className="font-bold tabular-nums">{formatSocialCount(followers)}</span>
+                  <span className="font-semibold tabular-nums">{formatSocialCount(followers)}</span>
                   <span className="font-normal text-muted-foreground"> followers</span>
                   <span className="text-muted-foreground px-1" aria-hidden>
                     {' '}
                   </span>
-                  <span className="font-bold tabular-nums">{formatSocialCount(following)}</span>
+                  <span className="font-semibold tabular-nums">{formatSocialCount(following)}</span>
                   <span className="font-normal text-muted-foreground"> following</span>
                 </p>
               ) : null}

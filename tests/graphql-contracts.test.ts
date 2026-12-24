@@ -1,3 +1,4 @@
+import { ACCOUNT_MENU_PROFILE_QUERY } from '../lib/graphql/profile-portfolio-overview';
 import { LANDING_SPT_QUERY } from '../lib/graphql/landing-spt';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -20,7 +21,7 @@ const schema = buildSchema(readFileSync(process.env.MYSO_GRAPHQL_SCHEMA_PATH || 
 const profileSubjectId = `0x${'a'.repeat(64)}`;
 const postSubjectId = `0x${'b'.repeat(64)}`;
 for (const [name, query] of Object.entries({
-  LANDING_SPT_QUERY, SOCIAL_PROOF_TOKEN_PAGE_QUERY, RESOLVE_POST_SPT_QUERY, POST_SPT_DETAIL_QUERY,
+  ACCOUNT_MENU_PROFILE_QUERY, LANDING_SPT_QUERY, SOCIAL_PROOF_TOKEN_PAGE_QUERY, RESOLVE_POST_SPT_QUERY, POST_SPT_DETAIL_QUERY,
   SPT_DIRECTORY_QUERY, SPT_USERNAME_QUERY, SPT_DISCOVERY_QUERY,
   ORDERBOOK_MARKETS_QUERY, ORDERBOOK_COIN_METADATA_QUERY,
   SPT_OBJECT_QUERY, SPT_TABLE_VALUE_QUERY, SPT_CONFIG_QUERY: buildSptChainConfigQuery('0x50c1'),
